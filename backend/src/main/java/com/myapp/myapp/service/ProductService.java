@@ -8,11 +8,13 @@ import org.springframework.util.StringUtils;
 
 import com.myapp.myapp.dto.ProductRequest;
 import com.myapp.myapp.dto.ProductResponse;
+import com.myapp.myapp.exception.ResourceNotFoundException;
 import com.myapp.myapp.mapper.ProductMapper;
 import com.myapp.myapp.model.Product;
 import com.myapp.myapp.repository.ProductRepository;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +23,7 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
 
+    @Transactional(readOnly = true)
     public Page<ProductResponse> getProducts(String keyword, String category, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         boolean hasKeyword = StringUtils.hasText(keyword);
@@ -42,32 +45,34 @@ public class ProductService {
                 .map(productMapper::toResponse);
     }
 
+    @Transactional(readOnly = true)
     public ProductResponse getProduct(Long id) {
-        return productRepository.findById(id)
-                .map(productMapper::toResponse)
-                .orElse(null);
+        Product product = findProductOrThrow(id);
+        return productMapper.toResponse(product);
     }
 
+    @Transactional
     public ProductResponse addProduct(ProductRequest request) {
         Product product = new Product();
         productMapper.copyFromRequest(product, request);
         return productMapper.toResponse(productRepository.save(product));
     }
 
+    @Transactional
     public ProductResponse updateProduct(Long id, ProductRequest request) {
-        Product product = productRepository.findById(id).orElse(null);
-        if (product == null) {
-            return null;
-        }
+        Product product = findProductOrThrow(id);
         productMapper.copyFromRequest(product, request);
         return productMapper.toResponse(productRepository.save(product));
     }
 
-    public boolean deleteProduct(Long id) {
-        if (!productRepository.existsById(id)) {
-            return false;
-        }
-        productRepository.deleteById(id);
-        return true;
+    @Transactional
+    public void deleteProduct(Long id) {
+        Product product = findProductOrThrow(id);
+        productRepository.delete(product);
+    }
+
+    private Product findProductOrThrow(Long id) {
+        return productRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Sản phẩm không tồn tại"));
     }
 }

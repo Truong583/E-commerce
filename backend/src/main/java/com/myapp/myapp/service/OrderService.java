@@ -8,7 +8,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.myapp.myapp.dto.OrderResponse;
 import com.myapp.myapp.exception.BadRequestException;
-import com.myapp.myapp.exception.ForbiddenException;
 import com.myapp.myapp.exception.ResourceNotFoundException;
 import com.myapp.myapp.mapper.OrderMapper;
 import com.myapp.myapp.model.Cart;
@@ -22,6 +21,8 @@ import com.myapp.myapp.repository.CartRepository;
 import com.myapp.myapp.repository.OrderRepository;
 import com.myapp.myapp.repository.ProductRepository;
 import com.myapp.myapp.repository.UserRepository;
+import com.myapp.myapp.security.AuthenticatedUser;
+import com.myapp.myapp.security.OwnershipGuard;
 
 import lombok.RequiredArgsConstructor;
 
@@ -34,6 +35,7 @@ public class OrderService {
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
     private final OrderMapper orderMapper;
+    private final OwnershipGuard ownershipGuard;
 
     @Transactional
     public OrderResponse placeOrder(Long userId) {
@@ -64,13 +66,14 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse getOrderById(Long userId, Long orderId) {
+    public OrderResponse getOrderById(AuthenticatedUser actor, Long orderId) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
 
-        if (!order.getUser().getId().equals(userId)) {
-            throw new ForbiddenException("Bạn không có quyền truy cập đơn hàng này");
-        }
+        ownershipGuard.requireOwnerOrAdmin(
+                actor,
+                order.getUser().getId(),
+                "Bạn không có quyền truy cập đơn hàng này");
 
         return orderMapper.toResponse(order);
     }

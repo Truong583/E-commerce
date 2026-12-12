@@ -30,3 +30,11 @@ info:
     name: E-Commerce Backend Service
     description: Monolith to Microservices project
     version: 1.0.0
+
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:local-dev-prostore-jwt-signing-key-at-least-32-bytes}
+      access-token-expiration-seconds: ${JWT_ACCESS_EXPIRATION_SECONDS:900}
+      refresh-token-expiration-seconds: ${JWT_REFRESH_EXPIRATION_SECONDS:604800}
+      cookie-secure: ${APP_COOKIE_SECURE:false}

@@ -1,7 +1,8 @@
 package com.myapp.myapp.dto;
 
-import com.myapp.myapp.model.UserRole;
+import java.time.Instant;
 
+import com.myapp.myapp.model.UserRole;
 import lombok.Data;
 
 @Data
@@ -13,6 +14,6 @@ public class UserResponse {
     private String email;
     private String phone;
     private UserRole role;
-    private AddressDTO address;
+    private boolean active;
+    private Instant createdAt;
 }
-

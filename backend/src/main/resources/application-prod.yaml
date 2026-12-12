@@ -23,3 +23,11 @@ management:
     shutdown:
       enabled: false
 
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      access-token-expiration-seconds: ${JWT_ACCESS_EXPIRATION_SECONDS:900}
+      refresh-token-expiration-seconds: ${JWT_REFRESH_EXPIRATION_SECONDS:604800}
+      cookie-secure: ${APP_COOKIE_SECURE:true}
+

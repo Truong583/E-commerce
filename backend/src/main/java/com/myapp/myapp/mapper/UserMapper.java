@@ -1,11 +1,8 @@
 package com.myapp.myapp.mapper;
 
-import org.springframework.stereotype.Component;
-
-import com.myapp.myapp.dto.AddressDTO;
 import com.myapp.myapp.dto.UserResponse;
-import com.myapp.myapp.model.Address;
 import com.myapp.myapp.model.User;
+import org.springframework.stereotype.Component;
 
 @Component
 public class UserMapper {
@@ -17,22 +14,9 @@ public class UserMapper {
         response.setLastName(user.getLastName());
         response.setEmail(user.getEmail());
         response.setPhone(user.getPhone());
-        response.setRole(user.getRole());
-
-        if (user.getAddress() != null) {
-            response.setAddress(toAddressDTO(user.getAddress()));
-        }
-
+        response.setRole(user.getRoleCode());
+        response.setActive(user.isActive());
+        response.setCreatedAt(user.getCreatedAt());
         return response;
     }
-
-    private AddressDTO toAddressDTO(Address address) {
-        AddressDTO addressDTO = new AddressDTO();
-        addressDTO.setId(address.getId());
-        addressDTO.setXa(address.getXa());
-        addressDTO.setCity(address.getCity());
-        addressDTO.setCountry(address.getCountry());
-        return addressDTO;
-    }
 }
-
