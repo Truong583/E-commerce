@@ -12,8 +12,6 @@ public class OrderResponse {
     private LocalDateTime createdAt;
     private List<OrderItemResponse> items;
 
-    public OrderResponse() {}
-
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

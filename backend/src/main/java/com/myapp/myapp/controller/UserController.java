@@ -11,9 +11,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.myapp.myapp.dto.UserReponse;
-import com.myapp.myapp.model.User;
+import com.myapp.myapp.dto.UserResponse;
+import com.myapp.myapp.dto.UserUpsertRequest;
 import com.myapp.myapp.service.UserService;
+import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
 
@@ -24,13 +25,13 @@ public class UserController {
     private final UserService userService;
 
     @GetMapping
-    public ResponseEntity<List<UserReponse>> getAllUsers() {
+    public ResponseEntity<List<UserResponse>> getAllUsers() {
         return ResponseEntity.ok(userService.fetchAllUsers());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<UserReponse> getUserById(@PathVariable Long id) {
-        UserReponse user = userService.fetchUser(id);
+    public ResponseEntity<UserResponse> getUserById(@PathVariable Long id) {
+        UserResponse user = userService.fetchUser(id);
         if (user == null) {
             return ResponseEntity.notFound().build();
         }
@@ -38,14 +39,16 @@ public class UserController {
     }
 
     @PostMapping
-    public ResponseEntity<String> createUser(@RequestBody User user) {
-        userService.addUser(user);
+    public ResponseEntity<String> createUser(@Valid @RequestBody UserUpsertRequest request) {
+        userService.addUser(request);
         return ResponseEntity.ok("User đã được thêm thành công");
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<UserReponse> updateUser(@PathVariable Long id, @RequestBody User updatedUser) {
-        UserReponse user = userService.updateUser(id, updatedUser);
+    public ResponseEntity<UserResponse> updateUser(
+            @PathVariable Long id,
+            @Valid @RequestBody UserUpsertRequest request) {
+        UserResponse user = userService.updateUser(id, request);
         if (user == null) {
             return ResponseEntity.notFound().build();
         }

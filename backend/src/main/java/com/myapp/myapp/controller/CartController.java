@@ -3,6 +3,7 @@ package com.myapp.myapp.controller;
 import com.myapp.myapp.dto.AddCartRequest;
 import com.myapp.myapp.dto.CartResponse;
 import com.myapp.myapp.service.CartService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,7 +32,7 @@ public class CartController {
     @PostMapping
     public ResponseEntity<CartResponse> addToCart(
             @RequestHeader("X-USER-ID") Long userId,
-            @RequestBody AddCartRequest request) {
+            @Valid @RequestBody AddCartRequest request) {
         CartResponse response = cartService.addToCart(userId, request);
         return ResponseEntity.ok(response);
     }

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.myapp.myapp.dto.ProductRequest;
 import com.myapp.myapp.dto.ProductResponse;
 import com.myapp.myapp.service.ProductService;
+import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,7 +32,9 @@ public class ProductController {
             @RequestParam(required = false) String category,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        Page<ProductResponse> result = productService.getProducts(keyword, category, page, size);
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Page<ProductResponse> result = productService.getProducts(keyword, category, safePage, safeSize);
         return ResponseEntity.ok(result);
     }
 
@@ -45,13 +48,15 @@ public class ProductController {
     }
 
     @PostMapping
-    public ResponseEntity<ProductResponse> createProduct(@RequestBody ProductRequest request) {
+    public ResponseEntity<ProductResponse> createProduct(@Valid @RequestBody ProductRequest request) {
         ProductResponse created = productService.addProduct(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ProductResponse> updateProduct(@PathVariable Long id, @RequestBody ProductRequest request) {
+    public ResponseEntity<ProductResponse> updateProduct(
+            @PathVariable Long id,
+            @Valid @RequestBody ProductRequest request) {
         ProductResponse updated = productService.updateProduct(id, request);
         if (updated == null) {
             return ResponseEntity.notFound().build();

@@ -1,0 +1,160 @@
+# Host Nginx Virtual Host Template for Ubuntu VPS (/etc/nginx/sites-available/prostore.shop)
+# Generate vhost config with: APP_DOMAIN=prostore.shop envsubst '$APP_DOMAIN' < infra/nginx/nginx.prod.conf.template > /etc/nginx/sites-available/prostore.shop
+# Assumes Docker services bind loopback only: frontend -> 127.0.0.1:3000, backend -> 127.0.0.1:8080
+
+# Rate limiting zone for authentication routes (anti brute-force)
+limit_req_zone $binary_remote_addr zone=auth_limit:10m rate=10r/m;
+
+upstream frontend_upstream {
+    server 127.0.0.1:3000;
+    keepalive 16;
+}
+
+upstream backend_upstream {
+    server 127.0.0.1:8080;
+    keepalive 16;
+}
+
+# Restore real visitor IP from Cloudflare (https://www.cloudflare.com/ips/)
+set_real_ip_from 173.245.48.0/20;
+set_real_ip_from 103.21.244.0/22;
+set_real_ip_from 103.22.200.0/22;
+set_real_ip_from 103.31.4.0/22;
+set_real_ip_from 141.101.64.0/18;
+set_real_ip_from 108.162.192.0/18;
+set_real_ip_from 190.93.240.0/20;
+set_real_ip_from 188.114.96.0/20;
+set_real_ip_from 197.234.240.0/22;
+set_real_ip_from 198.41.128.0/17;
+set_real_ip_from 162.158.0.0/15;
+set_real_ip_from 104.16.0.0/13;
+set_real_ip_from 104.24.0.0/14;
+set_real_ip_from 172.64.0.0/13;
+set_real_ip_from 131.0.72.0/22;
+set_real_ip_from 2400:cb00::/32;
+set_real_ip_from 2606:4700::/32;
+set_real_ip_from 2803:f800::/32;
+set_real_ip_from 2405:b500::/32;
+set_real_ip_from 2405:8100::/32;
+set_real_ip_from 2a06:98c0::/29;
+set_real_ip_from 2c0f:f248::/32;
+real_ip_header CF-Connecting-IP;
+
+# HTTP (80): internal healthcheck + force redirect to HTTPS
+server {
+    listen 80;
+    server_name ${APP_DOMAIN} www.${APP_DOMAIN};
+    server_tokens off;
+
+    location = /nginx-health {
+        access_log off;
+        add_header Content-Type text/plain;
+        return 200 "OK\n";
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# HTTPS (443): Cloudflare Full (strict) + Origin CA Certificate
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${APP_DOMAIN} www.${APP_DOMAIN};
+    server_tokens off;
+
+    ssl_certificate     /etc/nginx/certs/origin.pem;
+    ssl_certificate_key /etc/nginx/certs/origin.key;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 10m;
+
+    client_max_body_size 10m;
+
+    # Security Headers
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # Static Next.js assets (long-term cache)
+    location /_next/static/ {
+        proxy_pass http://frontend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # Frontend NextAuth routes (never cached + rate-limited)
+    location ^~ /api/auth/ {
+        limit_req zone=auth_limit burst=20 nodelay;
+        proxy_pass http://frontend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $http_host;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+    }
+
+    # Frontend Stripe webhook & health endpoint
+    location = /api/webhooks/stripe {
+        proxy_pass http://frontend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+    }
+
+    location = /api/health {
+        proxy_pass http://frontend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        add_header Cache-Control "no-store" always;
+    }
+
+    # Backend Spring Boot API (strictly no-cache)
+    location ^~ /api/ {
+        proxy_pass http://backend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        add_header Cache-Control "no-store, no-cache, must-revalidate" always;
+    }
+
+    # Expose only /actuator/health; block all other actuator endpoints
+    location = /actuator/health {
+        proxy_pass http://backend_upstream/actuator/health;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        add_header Cache-Control "no-store" always;
+    }
+
+    location ^~ /actuator/ {
+        return 403;
+    }
+
+    # Frontend Next.js pages
+    location / {
+        proxy_pass http://frontend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+}
+

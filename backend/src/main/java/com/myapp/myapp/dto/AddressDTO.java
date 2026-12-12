@@ -2,9 +2,6 @@ package com.myapp.myapp.dto;
 
 import lombok.Data;
 
-/**
- * AddressDTO
- */
 @Data
 public class AddressDTO {
     private Long id;

@@ -1,0 +1,27 @@
+# Environment & Secrets (NEVER commit real secrets)
+.env
+.env.*
+!.env.example
+infra/compose/.env
+
+# SSL Certificates & Private Keys
+*.pem
+*.key
+*.crt
+infra/nginx/certs/
+
+# Logs & OS Files
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Build Outputs & Dependencies
+node_modules/
+.next/
+target/
+

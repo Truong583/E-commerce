@@ -1,11 +1,23 @@
 import type { Metadata } from 'next';
 import '@/assets/styles/globals.css';
-import { Geist } from "next/font/google";
-import { cn } from "@/lib/utils";
+import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
+import { cn } from '@/lib/utils';
 import { APP_NAME, APP_DESCRIPTION, SERVER_URL } from '@/lib/constants';
 import { ThemeProvider } from 'next-themes';
+import { Toaster } from '@/components/ui/toaster';
+import CinematicScroll from '@/components/shared/cinematic-scroll';
 
-const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+const plusJakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-jakarta',
+});
+
+const fraunces = Fraunces({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-fraunces',
+});
 
 export const metadata: Metadata = {
   title: {
@@ -22,15 +34,21 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang='en' suppressHydrationWarning className={cn("font-sans", geist.variable)}>
+    <html
+      lang='en'
+      suppressHydrationWarning
+      className={cn('font-sans', plusJakarta.variable, fraunces.variable)}
+    >
       <body className="antialiased font-sans">
         <ThemeProvider
           attribute='class'
-          defaultTheme='light'
-          enableSystem
+          defaultTheme='dark'
+          enableSystem={false}
           disableTransitionOnChange
         >
+          <CinematicScroll />
           {children}
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>

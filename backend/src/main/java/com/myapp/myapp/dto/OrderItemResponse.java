@@ -10,8 +10,6 @@ public class OrderItemResponse {
     private BigDecimal price;
     private BigDecimal subtotal;
 
-    public OrderItemResponse() {}
-
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
 

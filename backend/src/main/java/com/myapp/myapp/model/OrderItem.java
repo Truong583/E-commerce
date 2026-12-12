@@ -29,8 +29,6 @@ public class OrderItem {
 
     private BigDecimal price;
 
-    public OrderItem() {}
-
     public Long getId() { return id; }
 
     public Order getOrder() { return order; }

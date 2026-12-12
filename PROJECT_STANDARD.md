@@ -1,418 +1,345 @@
-# QUY CHUẨN DỰ ÁN WEB FULLSTACK + DEVSECOPS
+# QUY CHUẨN DỰ ÁN: PROSTORE - FULLSTACK E-COMMERCE + DEVSECOPS
 
-> **Dành cho AI:** Đây là bộ yêu cầu chuẩn mà dự án phải đạt. Toàn bộ dự án do **một người** làm, nên hãy xử lý mọi phần (frontend, backend, database, hạ tầng, CI/CD, bảo mật, tài liệu) như một luồng công việc liền mạch của một người. Không phân vai, không chia người. Hãy bám sát từng mục, đối chiếu các ô `[ ]`, và khi chưa rõ thì hỏi lại hoặc nêu giả định.
+> **Dành cho AI & Nhà phát triển:** Đây là bộ yêu cầu quy chuẩn bắt buộc mà dự án **Prostore (Thương mại điện tử)** phải đạt được. Toàn bộ dự án do **một người** thực hiện toàn diện (Frontend, Backend, Database, Hạ tầng, CI/CD, Bảo mật, Tài liệu). Không phân vai, không chia người, đảm bảo tính liền mạch và kỷ luật kỹ thuật cao nhất.
 >
-> Các placeholder cần thay theo dự án cụ thể: `<APP>`, `<DOMAIN>`, `<REGISTRY>`.
+> **Thông tin định danh dự án:**
+> - Tên ứng dụng (`<APP>`): `prostore`
+> - Tên miền dự kiến (`<DOMAIN>`): `prostore.shop` (hoặc cấu hình local qua header `Host: prostore.local`)
+> - Container Registry (`<REGISTRY>`): `ghcr.io/<github-username>/prostore` (hoặc Docker Hub)
 
 ---
 
-## 0. Cách dùng và mức ưu tiên
+## 0. Phân loại mức độ ưu tiên
 
-| Mức | Ý nghĩa | Khi nào làm |
+| Mức | Ý nghĩa | Tiêu chuẩn thực thi |
 |---|---|---|
-| **P0** | Bắt buộc, thiếu là chưa đạt | Làm trước, làm đủ |
-| **P1** | Khuyến khích, tăng độ chuyên nghiệp | Sau khi P0 chạy ổn, không được làm hỏng P0 |
-| **P2** | Mở rộng, nâng cao | Cuối cùng, phải giải thích được trade-off |
+| **P0** | Bắt buộc, thiếu là chưa đạt | Làm trước, làm đủ, kiểm thử nghiêm ngặt trước khi sang bước sau |
+| **P1** | Khuyến khích, chuẩn hóa doanh nghiệp | Thực hiện sau khi P0 chạy ổn định, không làm gián đoạn luồng P0 |
+| **P2** | Mở rộng, tối ưu nâng cao | Thực hiện cuối cùng, phải giải thích rõ trade-off kỹ thuật |
 
-**Quy trình chuẩn:** phân tích yêu cầu → thiết kế → phát triển → kiểm thử → CI/CD → triển khai → nghiệm thu → bàn giao.
-
----
-
-## 1. Nguyên tắc bắt buộc
-
-- [ ] Không lưu mật khẩu, token, private key trong repository. Dùng biến môi trường, secrets và file `env.example` không chứa giá trị thật.
-- [ ] Không mở database ra Internet (không publish cổng DB ra host/public).
-- [ ] Không xóa database/volume hoặc chạy thử nghiệm phá hoại trên dữ liệu thật. Test chỉ dùng **dữ liệu giả lập**.
-- [ ] "Đã chạy được" phải có kiểm chứng: lệnh, kết quả, log hoặc ảnh. Không chấp nhận chỉ khẳng định.
-- [ ] Mọi công nghệ chọn phải **nêu lý do** và **công bố phiên bản** trong README.
-- [ ] Mọi quyết định kỹ thuật phải giải thích được (logic, rủi ro, phương án thay thế).
-- [ ] Mọi thay đổi đi qua Git (nhánh + Pull Request), không sửa thẳng trên server.
+**Quy trình chuẩn:** Phân tích yêu cầu → Thiết kế (ERD, API) → Phát triển Backend/Frontend → Kiểm thử → Docker hóa & CI/CD → Triển khai VPS & Cloudflare → Nghiệm thu & Bàn giao.
 
 ---
 
-## 2. Công nghệ và hạ tầng
+## 1. Nguyên tắc cốt lõi bắt buộc (P0)
 
-### 2.1. Stack tham chiếu (được phép thay, phải nêu lý do)
-
-| Tầng | Đề xuất |
-|---|---|
-| Frontend | Next.js / React |
-| Backend | Java Spring Boot hoặc Node.js |
-| Database | PostgreSQL |
-| Reverse proxy | Nginx |
-| Container | Docker Engine + Docker Compose |
-| CI/CD | GitHub Actions |
-| Registry | GHCR hoặc Docker Hub |
-| Edge/CDN | Cloudflare |
-| Script | Bash |
-| Sơ đồ | Mermaid hoặc draw.io |
-
-### 2.2. Hạ tầng bắt buộc
-
-- 01 Ubuntu VPS (gợi ý 4 vCPU, 8 GB RAM nếu chạy FE + BE Java + DB cùng nhau; cấu hình khác phải tự đánh giá tải).
-- 01 tên miền hoặc subdomain, DNS và TLS do Cloudflare quản lý.
-- 01 GitHub repository.
-- Nếu chưa có domain thật: mô phỏng bằng header `Host` (`curl -H "Host: <DOMAIN>"`) hoặc `/etc/hosts`.
+- [ ] **Bảo mật tuyệt đối:** Không lưu mật khẩu, token, secret key trong Git repository. Tất cả dùng biến môi trường (`.env`), secrets management và cung cấp file `.env.example` không chứa dữ liệu thật.
+- [ ] **Cô lập Database:** Cơ sở dữ liệu PostgreSQL **tuyệt đối không mở cổng (5432) ra ngoài Internet**. Chỉ giao tiếp qua mạng nội bộ Docker network (`backend-net`).
+- [ ] **An toàn dữ liệu:** Không xóa volume DB hoặc chạy thử nghiệm phá hoại trên dữ liệu thật. Mọi bài test dùng **dữ liệu giả lập (seed data)**.
+- [ ] **Bằng chứng kiểm chứng:** Trạng thái "Đã chạy được" bắt buộc đi kèm bằng chứng: câu lệnh thực thi, log, kết quả JSON hoặc ảnh chụp màn hình.
+- [ ] **Tính minh bạch kỹ thuật:** Mọi công nghệ, thư viện sử dụng phải nêu rõ lý do và phiên bản cụ thể trong `README.md`.
+- [ ] **Kỷ luật Git:** Mọi thay đổi đều đi qua nhánh (`feature/...`, `fix/...`) và Pull Request (PR), không push trực tiếp lên `main`, không sửa code hay config trực tiếp trên VPS.
 
 ---
 
-## 3. Yêu cầu ứng dụng (chuẩn chung)
+## 2. Công nghệ và hạ tầng tham chiếu
 
-### 3.1. Frontend
+### 2.1. Tech Stack chuẩn hóa
 
-- [ ] Có trang đăng nhập, báo lỗi đúng khi sai thông tin, có đăng xuất.
-- [ ] Dữ liệu hiển thị **lấy từ API**, không hard-code.
-- [ ] Form có **validation trước khi gửi** và thông báo kết quả sau thao tác.
-- [ ] Có đủ trạng thái **loading / empty / error**; API lỗi không được làm giao diện trắng hoặc đứng.
-- [ ] Giao diện hiển thị/ẩn chức năng theo quyền (nhưng không dựa vào đây để bảo mật).
-- [ ] Có hướng dẫn chạy local trong README.
-
-### 3.2. Backend
-
-- [ ] Xác thực bằng phiên hoặc token (chọn một, giải thích lý do); mật khẩu **hash**, không lưu dạng rõ.
-- [ ] Phân quyền theo vai trò (tối thiểu 2 vai trò), **kiểm tra quyền ở backend** cho mọi thao tác ghi, không chỉ ẩn nút ở frontend.
-- [ ] Người dùng chỉ truy cập được dữ liệu thuộc phạm vi quyền của mình.
-- [ ] Validate toàn bộ input; trả **mã lỗi đúng** (400/401/403/404/422...).
-- [ ] **Không lộ stacktrace hoặc secrets** trong response.
-- [ ] Có `/health` (tiến trình sống) và `/ready` (kiểm tra kết nối DB) để phát hiện lỗi sau deploy.
-- [ ] Có kiểm thử tự động (unit/integration) chạy được trong CI.
-- [ ] Có tài liệu API (**OpenAPI hoặc Postman collection**) khớp code thực tế.
-- [ ] Luồng trạng thái nghiệp vụ (nếu có) phải xác định rõ **chuyển đổi hợp lệ** và từ chối chuyển đổi sai.
-- [ ] Mọi thay đổi dữ liệu quan trọng được **ghi lịch sử** (ai, lúc nào, từ giá trị nào sang giá trị nào).
-
-### 3.3. Dữ liệu mẫu và kiểm thử
-
-- [ ] Có seed dữ liệu giả lập đủ đa dạng (nhiều vai trò, nhiều trạng thái). Không dùng dữ liệu thật.
-- [ ] Test: người dùng **không được xem/sửa dữ liệu ngoài phạm vi quyền**.
-- [ ] Test input: thiếu trường bắt buộc, nội dung quá dài, ID không tồn tại, thao tác trái phép.
-- [ ] Test đăng nhập: sai mật khẩu, token hết hạn, chưa đăng nhập.
-- [ ] Test số liệu thống kê/dashboard thay đổi theo dữ liệu thật.
-- [ ] Có danh sách test case và kết quả (pass/fail).
-
-### 3.4. Tính năng P1 gợi ý
-
-Tìm kiếm, phân trang, lọc; audit log; email thông báo giả lập; monitoring; môi trường staging.
-
----
-
-## 4. Cơ sở dữ liệu
-
-- [ ] Mỗi bảng phải phục vụ một luồng nghiệp vụ thật (không tạo bảng cho đủ số lượng).
-- [ ] Có **ERD** đúng PK/FK, quan hệ 1-n, nullability, ràng buộc chính.
-- [ ] Có **data dictionary** (bảng, cột, kiểu, ràng buộc, ý nghĩa).
-- [ ] Ràng buộc đầy đủ: khóa chính, khóa ngoại, `UNIQUE` (ví dụ email), `NOT NULL`, `CHECK` khi cần.
-- [ ] Có **index** cho các cột thường lọc/sắp xếp (trạng thái, ngày, khóa ngoại).
-- [ ] Mật khẩu lưu **hash** (`password_hash`).
-- [ ] Mọi thay đổi schema đi qua **migration có version** (Flyway/Liquibase/Prisma/Knex...). Không sửa bảng thủ công trên server.
-- [ ] Dùng **named volume** để dữ liệu không mất khi restart/recreate container; có kịch bản kiểm chứng (tạo dữ liệu → recreate → dữ liệu còn).
-- [ ] Có **backup và restore** (`pg_dump`/`pg_restore`) chạy thử trên dữ liệu giả lập, có biên bản kết quả.
-- [ ] Tài khoản DB của ứng dụng **chỉ có quyền cần thiết** (không dùng superuser).
-- [ ] DB **không public**, không commit credential.
-
----
-
-## 5. Kiến trúc và Docker Compose
-
-### 5.1. Luồng tham chiếu
-
-```
-User/Browser
-   │ HTTPS
-   ▼
-Cloudflare (DNS proxy, TLS Full strict, WAF, cache)
-   │ HTTPS (origin certificate)
-   ▼
-Ubuntu VPS (firewall)
-   ▼
-Nginx (reverse proxy)
-   ├── /     → frontend  (mạng nội bộ)
-   └── /api  → backend   (mạng nội bộ)
-                  ▼
-              PostgreSQL (volume riêng, KHÔNG public)
-```
-
-### 5.2. Yêu cầu bắt buộc
-
-- [ ] **Phân biệt công khai và nội bộ:** chỉ publish cổng thực sự cần từ Internet (nginx: 80/443). Backend và DB **không** publish ra host.
-- [ ] Nginx định tuyến `/` → frontend, `/api` → backend, dùng **tên service** trong network của Compose.
-- [ ] Nếu dùng nhiều subdomain (`api.`, `admin.`, `staging.`): mỗi subdomain có `server_name` riêng, host không khớp trả về mặc định an toàn.
-- [ ] Compose có tối thiểu: `frontend`, `backend`, `database`, `reverse-proxy`; network nội bộ; volume riêng cho DB.
-- [ ] Có **healthcheck**, **restart policy**, **log rotation** (ví dụ `json-file` với `max-size`/`max-file`) cho từng service.
-- [ ] Tách cấu hình **local / staging / production** bằng biến môi trường; không commit giá trị bí mật; có `env.example`.
-- [ ] Không nhúng credentials trong YAML.
-- [ ] Bảo mật VPS: firewall (`ufw`), SSH bằng key, hạn chế IP nếu được, không mở cổng DB (5432/3306).
-- [ ] Môi trường tối thiểu: local + production; staging là điểm cộng.
-
-### 5.3. Sơ đồ bắt buộc
-
-1. **Sơ đồ request và mạng:** user, Cloudflare, domain, server, nginx, container, DB; chú thích port, service, network, phần public và nội bộ.
-2. **Sơ đồ CI/CD:** source → PR → CI → registry → VPS → verify; thể hiện Dockerfile, image, container, nginx, Cloudflare edge và luồng người dùng.
-3. **ERD.**
-4. **Sơ đồ tổng hợp hệ thống** (dùng cho phần đánh giá ở mục 11).
-
----
-
-## 6. Git, CI/CD, release
-
-### 6.1. Git workflow
-
-- [ ] Một repo, nhánh `main` **được bảo vệ**, không push trực tiếp.
-- [ ] Làm việc trên nhánh `feature/...`, `fix/...`, `docs/...` rồi mở **Pull Request**.
-- [ ] PR có mô tả, ảnh hoặc test evidence; CI xanh mới merge; tự review theo checklist trước khi merge.
-- [ ] Commit message rõ ràng, mỗi commit một thay đổi có ý nghĩa.
-- [ ] Lỗi tích hợp hoặc sự cố được ghi thành GitHub Issue (hiện tượng, ưu tiên, hướng xử lý, kết quả xác minh).
-
-### 6.2. CI
-
-- [ ] Khi có Pull Request: lint/format (nếu có), **chạy test**, **build** frontend và backend, báo pass/fail.
-- [ ] Khi merge vào `main`: build image **gắn commit SHA hoặc version**, push lên registry. **Không phụ thuộc tag `latest` để rollback.**
-- [ ] Secrets (registry, SSH) dùng cơ chế secrets với quyền tối thiểu; **không in secrets ra log**.
-
-### 6.3. CD và rollback
-
-- [ ] Deploy **image phiên bản đã kiểm thử** lên VPS, cập nhật Compose, chạy migration theo quy trình đã định.
-- [ ] Sau deploy kiểm tra: trạng thái container, health/readiness, API thật, thao tác FE từ domain, log 5xx.
-- [ ] Smoke test thất bại → có quy trình **khôi phục image/config phiên bản trước**; migration không tương thích có phương án riêng.
-- [ ] Ghi **release log**: phiên bản, thời gian, kết quả kiểm tra, rollback (nếu có).
-
-### 6.4. Script và checklist vận hành
-
-**Checklist deploy thủ công (mỗi bước có lệnh cụ thể và kết quả mong đợi):**
-1. Kiểm tra code mới: `git status`, `git pull`, `git log -1`
-2. Build image: `docker compose build`
-3. Chạy lại stack: `docker compose up -d`
-4. Kiểm tra container: `docker compose ps`
-5. Kiểm tra log: `docker compose logs --tail=50`
-6. Kiểm tra response: `curl -I ...`
-7. Kiểm tra nginx/domain: `nginx -t`, test từng host
-
-**Script `deploy-basic.sh`:**
-- [ ] Hiển thị user và hostname
-- [ ] `cd` vào thư mục dự án (kiểm tra tồn tại, báo lỗi rõ ràng)
-- [ ] Build lại hệ thống
-- [ ] Chạy lại bằng Docker Compose
-- [ ] Hiển thị trạng thái container
-- [ ] In 30–50 dòng log gần nhất của app hoặc nginx
-- [ ] Có `#!/bin/bash`, `set -euo pipefail`, comment từng bước, `chmod +x`
-
-**Checklist verify sau deploy (`post-deploy-verify`) + script `verify.sh` (điểm cộng):**
-- [ ] Container: không có `Exited`/`Restarting`
-- [ ] Log: không có error/exception, không có 5xx
-- [ ] Port (`ss -tulpn`): chỉ 80/443 public, không có cổng DB
-- [ ] Response bằng `curl`: đúng status code và nội dung
-- [ ] Nginx route đúng cho từng host/đường dẫn
-- [ ] Ngoài browser (nếu có domain): HTTPS hợp lệ, trang tải đúng, thao tác thật chạy được
-
-**Lệnh mẫu (thay placeholder và giải thích kết quả):**
-
-```bash
-docker compose config -q
-docker compose ps
-docker compose logs --tail=100 backend
-curl -fsS http://127.0.0.1:<PORT>/health
-curl -I https://<DOMAIN>
-```
-
----
-
-## 7. Cloudflare và an toàn truy cập
-
-Phải triển khai thực tế, không chỉ trỏ DNS rồi coi như xong.
-
-- [ ] DNS trỏ tới IP VPS; truy cập HTTPS được từ Internet.
-- [ ] **SSL/TLS Full (strict)** với **chứng chỉ origin hợp lệ** (Cloudflare Origin Certificate hoặc Let's Encrypt). **Không dùng Flexible** để chữa lỗi cấu hình.
-- [ ] Bật proxy cho hostname cần bảo vệ.
-- [ ] Cấu hình WAF/Security Rule phù hợp gói đang dùng.
-- [ ] Thử nghiệm hạn chế truy cập một endpoint nhạy cảm hoặc một IP thử nghiệm mà không khóa nhầm toàn hệ thống.
-- [ ] **Cache đúng đối tượng:** không cache API chứa dữ liệu cá nhân, phản hồi đăng nhập, hoặc dữ liệu phụ thuộc cookie/token.
-- [ ] **Chặn truy cập thẳng vào origin:** firewall chỉ nhận IP Cloudflare, hoặc Authenticated Origin Pulls; không lộ IP qua bản ghi DNS cũ, mail, subdomain không proxy.
-- [ ] Ghi nhận mọi rule: nội dung, trạng thái trước/sau, phương án rollback rule.
-
-**Phải giải thích được:** Cloudflare đứng ở đâu, làm gì (DNS, CDN/proxy, TLS, WAF, chống DDoS, cache), và vì sao không nên lộ origin IP (bị tấn công trực tiếp, bypass WAF/DDoS, scan port, brute force).
-
----
-
-## 8. Rà soát cổng và dịch vụ bị lộ
-
-- [ ] Liệt kê toàn bộ port đang mở: `ss -tulpn`, `sudo ufw status`.
-- [ ] Liệt kê container đang chạy: `docker ps`.
-- [ ] Kiểm tra nginx đang public gì: `nginx -T`.
-- [ ] Phân loại từng port: **public hợp lý** / **public chưa hợp lý** / **nội bộ nên ẩn**.
-- [ ] Nếu DB mở host port: ghi chú rõ và khắc phục (bỏ `ports:`, dùng network nội bộ).
-- [ ] Kết luận ngắn: port nào hợp lý, port nào rủi ro, vì sao.
-
----
-
-## 9. Xử lý sự cố
-
-Chỉ thao tác trên môi trường lab, có bằng chứng **trước/sau**, không xóa dữ liệu thật. Dự án phải xử lý được tối thiểu 5 tình huống sau:
-
-| # | Tình huống | Biểu hiện | Cần chứng minh |
+| Tầng | Công nghệ lựa chọn | Phiên bản | Lý do & Vai trò |
 |---|---|---|---|
-| 1 | Reverse proxy 502 | FE vào được nhưng `/api` trả 502 sau đổi cấu hình | Giả thuyết, lệnh kiểm tra, nguyên nhân, cấu hình sửa, smoke test |
-| 2 | Release lỗi | CI xanh, container chạy nhưng một API lỗi sau phiên bản mới | So sánh release, log/test, phạm vi ảnh hưởng, rollback |
-| 3 | DB mất kết nối | API không đọc/ghi sau khi restart DB | Phân biệt readiness, network, credentials, migration; **không xóa volume để chữa cháy** |
-| 4 | HTTPS/Cloudflare | Domain không ổn định, origin vẫn phản hồi local | Khoanh vùng DNS, TLS, firewall, origin, proxy; sửa đúng tầng |
-| 5 | Pipeline thất bại | PR hoặc workflow deploy fail | Xác định đúng job/step, xử lý, chạy lại, xác nhận image/deploy có version |
+| **Frontend** | Next.js (App Router), React, TypeScript | Next 15, React 19 | SSR/SSG tối ưu SEO e-commerce, type-safety, tốc độ render cao |
+| **UI Styling** | Tailwind CSS, shadcn/ui, Lucide Icons | v4 | Giao diện hiện đại, chuẩn responsive, dễ tùy biến |
+| **Backend** | Java Spring Boot, Spring Data JPA, Actuator | Java 21, Spring Boot 3/4 | Nền tảng doanh nghiệp mạnh mẽ, quản lý transaction chặt chẽ, type-safe |
+| **Database** | PostgreSQL | 16-alpine | RDBMS mạnh mẽ, hỗ trợ toàn vẹn quan hệ (ACID) cho đơn hàng & giỏ hàng |
+| **Reverse Proxy** | Nginx | Alpine | Định tuyến an toàn, cân bằng tải, SSL termination, che giấu cấu trúc nội bộ |
+| **Containerization**| Docker & Docker Compose | Latest | Multi-stage build, chạy non-root user (`spring:spring`), quản lý multi-container |
+| **CI/CD** | GitHub Actions | Workflows v4 | Tự động hóa lint, unit test, build image và deploy qua SSH an toàn |
+| **Edge & CDN** | Cloudflare | Free / Pro | Quản lý DNS, TLS Full (strict), WAF chặn tấn công, chống DDoS, bảo vệ Origin IP |
 
-**Mẫu báo cáo sự cố (dùng cho từng tình huống):**
-1. Thời điểm, phiên bản triển khai, triệu chứng, mức ảnh hưởng.
-2. Ít nhất 2 giả thuyết nguyên nhân và căn cứ kiểm tra.
-3. Lệnh/query/log đã dùng và kết quả quan sát.
-4. Root cause đã xác định, hoặc nêu rõ giới hạn kết luận.
-5. Biện pháp xử lý, kiểm tra sau sửa, thay đổi đưa về repository.
-6. Biện pháp tránh lặp lại.
+### 2.2. Hạ tầng triển khai
 
----
-
-## 10. Quy định sử dụng AI
-
-- [ ] Có `AI_USAGE.md`: mục tiêu hỏi AI, đoạn code/ý tưởng được dùng, cách kiểm chứng và kết quả.
-- [ ] Không đưa token, password, SSH key hoặc dữ liệu thật lên AI.
-- [ ] Mọi code do AI đề xuất phải được review, build/test và giải thích được logic, rủi ro, phương án thay thế.
-- [ ] Phải hiểu và tái hiện được kết quả. Chỉ có file cấu hình hay ảnh chụp mà không hiểu luồng vận hành là không đạt.
+- **01 Ubuntu VPS** (Tối thiểu 2 vCPU, 4GB-8GB RAM).
+- **01 Tên miền** cấu hình DNS proxy qua Cloudflare.
+- **Môi trường cục bộ (Local):** Mô phỏng thông qua Docker Compose và file `hosts` hoặc header `Host: prostore.local`.
 
 ---
 
-## 11. Đánh giá tổng hợp kiến trúc
+## 3. Yêu cầu ứng dụng Thương mại điện tử (Prostore)
 
-Viết `tong-hop.md` gồm 5 phần:
+### 3.1. Frontend (Next.js 15)
 
-1. **Hệ thống gồm gì:** server, service, port, nginx, domain/subdomain, Cloudflare (thật hoặc mô phỏng).
-2. **Luồng truy cập:** user vào đâu, request qua đâu, nginx route vào đâu, app gọi gì phía sau.
-3. **Quy trình deploy:** đang deploy thế nào, đã có script chưa, đã có bước verify chưa.
-4. **Ít nhất 5 rủi ro kỹ thuật**, mỗi rủi ro có mô tả, tác động, cách giảm thiểu. Ví dụ: lộ origin, public DB, deploy tay dễ quên bước, thiếu rollback, thiếu log/monitoring, subdomain route sai, nginx config sai.
-5. **3 việc ưu tiên cải thiện** kèm lý do. Ví dụ: chuẩn hóa script deploy, ẩn port thừa, tách subdomain rõ hơn, tăng verify, chuẩn hóa nginx config.
+- [ ] **Giao diện người dùng:** Trang chủ hiển thị banner, danh mục, sản phẩm mới nhất và sản phẩm nổi bật (`isFeatured`).
+- [ ] **Quản lý sản phẩm:** Trang danh sách sản phẩm có tìm kiếm (search by keyword), phân trang (pagination), lọc theo danh mục (category) và giá (price filter).
+- [ ] **Chi tiết sản phẩm:** Hiển thị mô tả, giá, tồn kho, đánh giá (ratings/reviews), chọn số lượng mua.
+- [ ] **Giỏ hàng tương tác:** Thêm vào giỏ (`Add to Cart`), tăng/giảm số lượng, xóa sản phẩm khỏi giỏ, tính tổng tiền tự động theo thời gian thực.
+- [ ] **Quy trình đặt hàng (Checkout):** 4 bước chuẩn: Địa chỉ giao hàng (`Shipping`) → Phương thức thanh toán (`Payment Method`) → Xác nhận đơn hàng (`Place Order`) → Chi tiết đơn & Thanh toán (`Order Details`).
+- [ ] **Xác thực & Phân quyền:**
+  - Đăng nhập, đăng ký, đăng xuất, cập nhật thông tin cá nhân.
+  - Phân tách giao diện rõ ràng giữa Khách hàng (`CUSTOMER`) và Quản trị viên (`ADMIN`).
+- [ ] **Trải nghiệm người dùng (UX):**
+  - Xử lý đầy đủ 3 trạng thái: **Loading (Skeleton), Empty State, Error Alert**.
+  - Form validation chặt chẽ phía client trước khi gửi request tới API.
 
-- [ ] Có sơ đồ tổng hợp.
-- [ ] Rủi ro và cải thiện liên kết logic.
-- [ ] Bám đúng hệ thống thực tế, không chung chung.
+### 3.2. Backend (Spring Boot 3/Java 21)
+
+- [ ] **Bảo mật & Phân quyền (RBAC):**
+  - Xác thực qua JWT / Header Token / Session, mật khẩu lưu dạng băm an toàn (`BCrypt`).
+  - Kiểm tra quyền nghiêm ngặt tại Backend (`@PreAuthorize` hoặc Security Filter) cho mọi thao tác ghi/sửa/xóa, không chỉ ẩn nút ở Frontend.
+  - Người dùng thường chỉ được xem/sửa đơn hàng và giỏ hàng của chính mình.
+- [ ] **Xử lý nghiệp vụ giỏ hàng (Cart Logic):**
+  - Giỏ hàng gắn liền với người dùng (`user_id`).
+  - Thêm sản phẩm: nếu đã có thì cộng dồn số lượng; kiểm tra tồn kho (`stockQuantity`) trước khi cho phép thêm.
+- [ ] **Xử lý giao dịch đặt hàng (Order Transaction):**
+  - Luồng tạo đơn chạy trong transaction nguyên tử (`@Transactional`): Tạo bản ghi Order & OrderItems → Trừ tồn kho sản phẩm → Dọn sạch giỏ hàng.
+  - Nếu thiếu hàng hoặc có lỗi bất ngờ, toàn bộ tiến trình phải rollback tự động.
+- [ ] **Quản lý chuyển đổi trạng thái đơn hàng (Order State Flow):**
+  - Các trạng thái hợp lệ: `PENDING → CONFIRMED → SHIPPED → DELIVERED`.
+  - Hủy đơn (`CANCELLED`) chỉ áp dụng khi đơn chưa chuyển sang trạng thái đã giao; hoàn trả lại số lượng tồn kho nếu hủy đơn.
+- [ ] **Chuẩn hóa API & Xử lý lỗi:**
+  - Validate toàn bộ Request Body (`@Valid`), trả mã lỗi HTTP chuẩn (400, 401, 403, 404, 409, 422).
+  - Không bao giờ để lộ stacktrace Java hoặc thông tin cơ sở dữ liệu trong response.
+  - Cung cấp endpoint kiểm tra tình trạng dịch vụ: `/actuator/health` (liveness & readiness).
+
+### 3.3. Dữ liệu mẫu & Kiểm thử (Testing & Seeding)
+
+- [ ] Seed sẵn dữ liệu giả lập chất lượng cao:
+  - Tối thiểu 2 tài khoản: 01 Admin (`admin@prostore.com`), 01 Customer (`user@prostore.com`).
+  - Tối thiểu 10 sản phẩm phong phú về danh mục (Electronics, Fashion, Home, v.v.), có hình ảnh, giá và tồn kho đa dạng.
+  - Một số đơn hàng mẫu ở các trạng thái khác nhau.
+- [ ] Bộ kịch bản kiểm thử (Test Cases):
+  - Test xác thực: Đăng nhập sai pass, token hết hạn, gọi API bảo vệ khi chưa đăng nhập.
+  - Test phân quyền: Customer gọi endpoint Admin (phải trả 403 Forbidden).
+  - Test đặt hàng: Đặt vượt quá tồn kho (phải chặn và báo lỗi 400).
+  - Test tính toàn vẹn: Sau khi đặt hàng thành công, tồn kho giảm đúng và giỏ hàng trống.
 
 ---
 
-## 12. Cấu trúc repository chuẩn
+## 4. Cơ sở dữ liệu PostgreSQL
+
+- [ ] **Mô hình thực thể (ERD):** Thiết kế chuẩn hóa tối thiểu 3NF, đầy đủ Khóa chính (PK), Khóa ngoại (FK), quan hệ 1-1, 1-N.
+- [ ] **Từ điển dữ liệu (Data Dictionary):** Tài liệu hóa chi tiết từng bảng, tên cột, kiểu dữ liệu, ràng buộc, mô tả ý nghĩa.
+- [ ] **Ràng buộc toàn vẹn:**
+  - `UNIQUE` cho email người dùng.
+  - `NOT NULL` cho các trường cốt lõi (tên, giá, số lượng, trạng thái).
+  - Khóa ngoại có hành vi cascade/restrict phù hợp để tránh dữ liệu mồ côi.
+- [ ] **Đánh chỉ mục (Indexing):** Đánh Index trên các cột tìm kiếm thường xuyên: `products(name)`, `products(category)`, `orders(user_id)`, `orders(status)`.
+- [ ] **Quản lý phiên bản Migration:** Dùng script SQL có đánh version rõ ràng (`V1__init_schema.sql`, `V2__seed_data.sql`).
+- [ ] **Bảo đảm lưu trữ bền vững (Data Persistence):**
+  - Khai báo Docker Named Volume (`postgres_data:/var/lib/postgresql/data`).
+  - Kiểm chứng: Restart/Recreate container PostgreSQL, toàn bộ dữ liệu sản phẩm và đơn hàng vẫn nguyên vẹn.
+- [ ] **Sao lưu & Phục hồi:** Có script sao lưu tự động `backup.sh` (`pg_dump`) và kịch bản phục hồi `restore.sh`.
+
+---
+
+## 5. Kiến trúc Hạ tầng và Docker Compose
+
+### 5.1. Mô hình luồng dữ liệu mạng
 
 ```
-<app>/
-├── frontend/
-├── backend/
-├── database/migrations/
-├── infra/
-│   ├── nginx/
-│   └── compose/            # docker-compose + env.example
-├── scripts/                # deploy-basic.sh, verify.sh
-├── .github/workflows/      # CI + CD
-├── docs/
-│   ├── architecture/       # sơ đồ, ERD, data dictionary
-│   ├── api/                # OpenAPI / Postman
-│   ├── incidents/
-│   ├── runbook/            # deploy, verify, rollback
-│   └── tong-hop.md
-├── AI_USAGE.md
-└── README.md
+Người dùng / Trình duyệt
+          │ HTTPS (Cổng 443)
+          ▼
+Cloudflare (DNS Proxy, TLS Full Strict, WAF, Rate Limiting)
+          │ HTTPS (Origin CA Certificate)
+          ▼
+Ubuntu VPS (Firewall UFW chỉ mở 80, 443 và cổng SSH)
+          │
+          ▼
+Nginx Reverse Proxy Container (Public: 80, 443)
+   ├── /api/*   ──────► Backend Spring Boot Container (Port nội bộ 8080)
+   │                           │
+   │                           ▼
+   │                    PostgreSQL Container (Port nội bộ 5432 - KHÔNG PUBLIC)
+   └── /*       ──────► Frontend Next.js Container (Port nội bộ 3000)
+```
+
+### 5.2. Tiêu chuẩn Dockerfile & Docker Compose
+
+- [ ] **Multi-stage Dockerfile cho Backend:**
+  - Stage 1: Build với Maven (`maven:3.9.6-eclipse-temurin-21-alpine`).
+  - Stage 2: Runtime siêu nhẹ (`eclipse-temurin:21-jre-alpine`).
+  - **DevSecOps Non-root:** Tạo user/group riêng (`spring:spring`), lệnh `USER spring:spring`.
+- [ ] **Multi-stage Dockerfile cho Frontend:**
+  - Tối ưu build Next.js Standalone, giảm kích thước image dưới 200MB.
+- [ ] **Thiết lập Docker Compose chuẩn hóa:**
+  - Định nghĩa rõ các service: `reverse-proxy`, `frontend`, `backend`, `database`.
+  - Phân tách mạng nội bộ: `frontend-net`, `backend-net`.
+  - Thiết lập `healthcheck` cho database (`pg_isready`) và backend (`/actuator/health`).
+  - Cấu hình `restart: unless-stopped` và giới hạn dung lượng log (`max-size: "10m"`, `max-file: "3"`).
+
+---
+
+## 6. Git, CI/CD và Vận hành Tự động
+
+### 6.1. Quy trình Git & Nhánh
+
+- [ ] Nhánh `main` là production, được bảo vệ (Branch Protection Rules).
+- [ ] Tính năng mới làm trên `feature/<tên-tính-năng>`, sửa lỗi trên `fix/<tên-lỗi>`.
+- [ ] Mỗi commit tuân theo chuẩn Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`).
+- [ ] Mở PR vào `main`, đính kèm checklist kiểm tra và test evidence trước khi merge.
+
+### 6.2. Pipeline GitHub Actions (CI/CD)
+
+- [ ] **CI Pipeline (Pull Request):**
+  - Chạy lint & kiểm tra cú pháp Frontend & Backend.
+  - Thực thi Unit & Integration Test tự động.
+  - Build thử nghiệm image Docker. Báo cáo trạng thái Pass/Fail trên PR.
+- [ ] **CD Pipeline (Merge to `main`):**
+  - Build image chính thức, gán thẻ (tag) bằng Commit SHA ngắn và số phiên bản (`v1.0.x`).
+  - Push image lên Container Registry.
+  - SSH vào VPS: cập nhật biến môi trường, pull image mới, chạy migration, restart service với downtime tối thiểu.
+  - Chạy smoke test tự động kiểm tra endpoint `/actuator/health`.
+
+### 6.3. Script vận hành trên Server
+
+- [ ] `scripts/deploy.sh`: Script tự động hóa kéo code/image mới, backup DB, chạy compose và in log xác nhận.
+- [ ] `scripts/verify.sh`: Script kiểm tra nhanh tính sẵn sàng: container status, port listening (`ss -tulpn`), phản hồi API `200 OK`.
+- [ ] `scripts/rollback.sh`: Kịch bản quay ngược về image SHA trước đó khi gặp sự cố release.
+
+---
+
+## 7. Cloudflare và Bảo vệ An toàn Truy cập
+
+- [ ] **Chế độ mã hóa:** Bật **SSL/TLS Full (strict)** kết hợp cài đặt chứng chỉ Cloudflare Origin CA trên Nginx.
+- [ ] **Che giấu Origin IP:** VPS cấu hình Firewall (UFW) chỉ cho phép traffic HTTP/HTTPS xuất phát từ dải IP của Cloudflare. Chặn truy cập trực tiếp bằng IP VPS.
+- [ ] **WAF & Security Rules:**
+  - Bật bảo vệ chống DDoS, Bot Fight Mode.
+  - Thiết lập Rate Limiting trên các endpoint nhạy cảm (như `/api/auth/login`).
+- [ ] **Cấu hình Cache thông minh:**
+  - Cache tài nguyên tĩnh của Frontend (`/_next/static/*`, hình ảnh sản phẩm).
+  - **Tuyệt đối không cache:** Toàn bộ các API dynamic `/api/*` (đặc biệt là giỏ hàng, thông tin thanh toán, đơn hàng).
+
+---
+
+## 8. Xử lý Sự cố & Giả lập Tình huống Kỹ thuật
+
+Bắt buộc lập tài liệu phân tích và hướng xử lý cho 5 tình huống kinh điển:
+
+| # | Tình huống giả định | Hiện tượng thực tế | Phương án xử lý & Khắc phục |
+|---|---|---|---|
+| 1 | **Nginx 502 Bad Gateway** | Frontend truy cập bình thường nhưng gọi `/api/...` trả 502 | Kiểm tra `docker logs backend`, xác minh backend container còn sống không, kiểm tra tên service trong `proxy_pass` |
+| 2 | **Database Connection Refused** | Backend báo lỗi `JDBCConnectionException` khi khởi động | Kiểm tra PostgreSQL container, biến môi trường `SPRING_DATASOURCE_URL`, network nội bộ giữa Backend và DB |
+| 3 | **Release mới gây lỗi API Đặt hàng** | Sau khi deploy bản mới, API tạo đơn bị văng lỗi 500 | Kiểm tra release log, kích hoạt `rollback.sh` đưa hệ thống về image SHA an toàn trước đó, phân tích log để sửa code |
+| 4 | **Lỗi Chứng chỉ SSL / Cloudflare 525/526** | Trình duyệt báo lỗi SSL handshake | Kiểm tra hạn chứng chỉ Origin CA trên Nginx, kiểm tra cấu hình domain và chế độ mã hóa trên Cloudflare dashboard |
+| 5 | **Đơn hàng bị trừ tồn kho nhưng không tạo được Order** | Thiếu tính nguyên tử trong database | Đảm bảo bọc toàn bộ flow tạo đơn trong `@Transactional`, kiểm tra cơ chế rollback của Spring Data JPA |
+
+---
+
+## 9. Cấu trúc Repository chuẩn
+
+Toàn bộ dự án phải được tổ chức ngăn nắp theo đúng cấu trúc sau:
+
+```
+D:\Du_An_Thuong_Mai_Dien_Tu\
+├── frontend/                 # Ứng dụng Next.js 15 (App Router, Tailwind CSS, shadcn/ui)
+│   ├── app/                  # Các route trang (Home, Products, Cart, Checkout, Admin)
+│   ├── components/           # UI Components tái sử dụng
+│   ├── lib/                  # Helper functions, API client
+│   ├── Dockerfile            # Multi-stage build cho Frontend
+│   └── package.json
+├── backend/                  # Ứng dụng Java 21 Spring Boot
+│   ├── src/main/java/        # Controller, Service, Repository, Model, DTO
+│   ├── src/main/resources/   # application.yml, banner.txt
+│   ├── Dockerfile            # Multi-stage non-root container
+│   ├── pom.xml
+│   ├── mvnw & mvnw.cmd
+├── database/                 # Cơ sở dữ liệu
+│   ├── migrations/           # Các script SQL khởi tạo và cập nhật schema (V1, V2)
+│   └── seeds/                # Dữ liệu giả lập mẫu cho sản phẩm và tài khoản
+├── infra/                    # Hạ tầng và cấu hình máy chủ
+│   ├── nginx/                # nginx.conf, proxy_params
+│   └── compose/              # docker-compose.yml, docker-compose.prod.yml, .env.example
+├── scripts/                  # Kịch bản tự động hóa
+│   ├── deploy.sh             # Script deploy tự động
+│   ├── verify.sh             # Script kiểm tra sau deploy
+│   ├── backup.sh             # Script sao lưu DB
+│   └── rollback.sh           # Script hoàn nguyên phiên bản
+├── docs/                     # Tài liệu kỹ thuật
+│   ├── architecture/         # Sơ đồ kiến trúc hệ thống, sơ đồ mạng
+│   ├── database/             # ERD diagram, Data Dictionary
+│   ├── api/                  # OpenAPI/Swagger spec, Postman Collection
+│   ├── incidents/            # Báo cáo xử lý 5 tình huống sự cố kỹ thuật
+│   └── tong-hop.md           # Đánh giá tổng hợp toàn diện hệ thống
+├── .github/workflows/        # CI/CD Workflows (ci.yml, cd.yml)
+├── AI_USAGE.md               # Nhật ký sử dụng và kiểm chứng code AI
+├── LEARNING_NOTES.md         # Tổng hợp bài học và kinh nghiệm sửa lỗi
+├── ROADMAP.md                # Lộ trình hoàn thiện các giai đoạn
+└── README.md                 # Tài liệu giới thiệu và hướng dẫn chạy hệ thống
 ```
 
 ---
 
-## 13. Hồ sơ bàn giao
+## 10. Checklist Nghiệm thu Dự án Tổng thể
 
-1. Repository GitHub có lịch sử branch/commit/PR.
-2. Tên miền hoạt động qua HTTPS; tài khoản demo theo vai trò (không ghi password vào tài liệu công khai).
-3. README: mục tiêu, stack kèm phiên bản, kiến trúc, cách chạy local, cách build và deploy.
-4. Sơ đồ request, sơ đồ CI/CD, ERD + data dictionary.
-5. API contract, danh sách test case và kết quả.
-6. Dockerfiles, `docker-compose.yml`, nginx config, workflows, `env.example`.
-7. Bằng chứng: HTTPS/domain, trạng thái container, health/API, CI/CD, persistence DB, backup/restore.
-8. Báo cáo sự cố, runbook release/rollback.
-9. `AI_USAGE.md`.
-10. Báo cáo ngắn: đã làm được gì, chưa làm được gì, vì sao.
+### Ứng dụng & Nghiệp vụ (P0)
+- [ ] Chạy mượt mà luồng E-commerce hoàn chỉnh: Xem hàng → Tìm kiếm/Lọc → Thêm giỏ hàng → Đặt hàng → Xem chi tiết đơn.
+- [ ] Đăng nhập, đăng ký, phân quyền Customer vs Admin hoạt động chuẩn xác ở Backend.
+- [ ] Giao diện Next.js hiển thị đẹp mắt, không giật lag, có đầy đủ Loading/Error state.
+- [ ] Endpoint `/actuator/health` phản hồi chính xác trạng thái của Service và kết nối Database.
 
----
+### Cơ sở dữ liệu (P0)
+- [ ] ERD và Data Dictionary hoàn chỉnh, khớp chính xác với entity code.
+- [ ] Migration có version rõ ràng, nạp đầy đủ dữ liệu mẫu phong phú.
+- [ ] Dữ liệu không bị mất khi restart container (kiểm chứng named volume).
+- [ ] Database tuyệt đối không mở port ra môi trường bên ngoài.
 
-## 14. Cách AI làm việc với dự án này
+### Hạ tầng, CI/CD & Bảo mật (P0 - P1)
+- [ ] Docker Compose chạy trơn tru toàn bộ 4 service (`frontend`, `backend`, `database`, `reverse-proxy`).
+- [ ] Backend container chạy bằng user không phải root (`USER spring:spring`).
+- [ ] Nginx định tuyến chính xác: `/api` vào Backend, `/` vào Frontend.
+- [ ] Pipeline CI chạy test tự động khi mở Pull Request.
+- [ ] Thiết lập Cloudflare che giấu Origin IP và bật SSL Full (strict).
 
-1. Hỏi lại tối đa vài câu cần thiết (đã có domain/VPS chưa, chọn Java hay Node, auth session hay JWT).
-2. Thứ tự đề xuất: chốt thiết kế (API contract, schema, sơ đồ) → DB + migration → backend → frontend → Compose + nginx local → CI → VPS + Cloudflare + CD → verify/rollback → sự cố → tài liệu tổng hợp.
-3. Mỗi hạng mục đưa: file hoàn chỉnh, lệnh chạy, lệnh kiểm tra.
-4. Giải thích ngắn vì sao chọn cấu hình đó.
-5. Viết bằng **tiếng Việt**, giữ nguyên thuật ngữ kỹ thuật tiếng Anh.
-6. Ưu tiên cấu hình an toàn mặc định; không hardcode secret; không đề xuất thao tác phá hoại dữ liệu.
-7. Cuối mỗi giai đoạn, đối chiếu lại các ô `[ ]` và báo mục nào đạt, mục nào còn thiếu.
-8. AI không chạy được lệnh trên VPS của mình: hãy chỉ rõ lệnh nào cần chạy và kết quả mong đợi để mình tự chạy và kiểm tra.
-
----
-
-## 15. Checklist nghiệm thu tổng
-
-**Ứng dụng**
-- [ ] Đăng nhập/đăng xuất, phân quyền đúng ở backend
-- [ ] Chức năng nghiệp vụ chính chạy đủ từ trình duyệt và API
-- [ ] Validation, mã lỗi đúng, không lộ stacktrace/secret
-- [ ] `/health`, `/ready` hoạt động
-- [ ] Test tự động + danh sách test case/kết quả
-
-**Database**
-- [ ] ERD + data dictionary + migration có version
-- [ ] Seed dữ liệu giả lập
-- [ ] Volume bền vững, đã kiểm chứng
-- [ ] Backup/restore có biên bản
-- [ ] DB không public, tài khoản quyền tối thiểu
-
-**Hạ tầng**
-- [ ] Compose đủ service, healthcheck, restart, log rotation
-- [ ] Nginx route đúng
-- [ ] Chỉ 80/443 public, đã rà soát port
-- [ ] Cloudflare proxy + Full (strict) + WAF + cache đúng + chặn truy cập thẳng origin
-- [ ] Truy cập HTTPS bằng domain
-
-**CI/CD & vận hành**
-- [ ] `main` được bảo vệ, làm việc qua PR
-- [ ] CI test + build khi PR; build image gắn SHA khi merge
-- [ ] CD deploy image có version, chạy migration, smoke test
-- [ ] Rollback có quy trình + release log
-- [ ] `deploy-basic.sh`, checklist deploy, verify, runbook
-
-**Tài liệu**
-- [ ] 2 sơ đồ bắt buộc + sơ đồ tổng hợp
-- [ ] 5 báo cáo sự cố
-- [ ] `tong-hop.md` đủ 5 phần
-- [ ] `AI_USAGE.md`, README hoàn chỉnh
+### Hồ sơ Bàn giao & Tài liệu (P0)
+- [ ] `README.md` hướng dẫn đầy đủ cách chạy từ local đến production.
+- [ ] `AI_USAGE.md` ghi nhận trung thực và minh bạch quá trình tương tác AI.
+- [ ] `docs/tong-hop.md` phân tích kiến trúc, rủi ro và các giải pháp cải thiện.
 
 ---
 
-## PHỤ LỤC A: Ví dụ áp dụng, hệ thống Service Desk (quản lý ticket hỗ trợ kỹ thuật)
+## PHỤ LỤC A: ĐẶC TẢ CHI TIẾT HỆ THỐNG PROSTORE E-COMMERCE
 
-Nếu dự án là hệ thống Service Desk, ngoài quy chuẩn trên cần đạt thêm:
+### 1. Phân quyền Người dùng (Roles)
+- **`CUSTOMER`**: Khách hàng đã đăng nhập. Quyền hạn: Quản lý giỏ hàng cá nhân, tạo đơn hàng mới, xem lịch sử đơn hàng của chính mình, đánh giá sản phẩm.
+- **`ADMIN`**: Quản trị viên hệ thống. Quyền hạn: Toàn quyền quản lý kho hàng (thêm, sửa, xóa sản phẩm, danh mục), cập nhật trạng thái vận chuyển của mọi đơn hàng, quản lý danh sách người dùng, xem thống kê doanh thu.
 
-**Vai trò:** `STAFF` (tạo/xem ticket trong phạm vi), `TECHNICIAN` (xử lý ticket được giao, nên có), `ADMIN` (dashboard, phân công, xem lịch sử).
+### 2. Vòng đời Trạng thái Đơn hàng (Order State Flow)
+```
+[PENDING] (Chờ xử lý / Đặt hàng thành công)
+    │
+    ▼
+[CONFIRMED] (Admin xác nhận đơn hàng & chuẩn bị xuất kho)
+    │
+    ▼
+[SHIPPED] (Đã giao cho đơn vị vận chuyển)
+    │
+    ▼
+[DELIVERED] (Đã giao hàng thành công tới khách hàng)
+    │
+(Đơn ở trạng thái PENDING hoặc CONFIRMED có thể chuyển sang [CANCELLED] - Hủy đơn & hoàn lại tồn kho)
+```
 
-**Trạng thái ticket:** `OPEN → IN_PROGRESS → RESOLVED → CLOSED`, phải định nghĩa chuyển đổi hợp lệ.
+### 3. Danh mục API Cốt lõi (Core Endpoints)
 
-**Màn hình:** đăng nhập; dashboard (tổng, đang mở, đang xử lý, hoàn thành); danh sách ticket (mã, tiêu đề, ưu tiên, trạng thái, người phụ trách, thời gian cập nhật, tìm kiếm/lọc); tạo ticket (tiêu đề, mô tả, ưu tiên); chi tiết ticket (bình luận, lịch sử trạng thái, đổi trạng thái theo quyền).
+| Method | Endpoint | Quyền hạn | Mục đích nghiệp vụ |
+|---|---|---|---|
+| **POST** | `/api/auth/register` | Public | Đăng ký tài khoản khách hàng mới |
+| **POST** | `/api/auth/login` | Public | Đăng nhập hệ thống, trả về Token/Session |
+| **GET** | `/api/products` | Public | Lấy danh sách sản phẩm (hỗ trợ `page`, `size`, `keyword`, `category`) |
+| **GET** | `/api/products/{id}` | Public | Lấy chi tiết thông tin sản phẩm và đánh giá |
+| **GET** | `/api/cart` | Customer | Lấy danh sách sản phẩm và tổng tiền trong giỏ hàng |
+| **POST** | `/api/cart` | Customer | Thêm sản phẩm vào giỏ (kiểm tra tồn kho) |
+| **DELETE**| `/api/cart/{itemId}` | Customer | Xóa 1 sản phẩm khỏi giỏ hàng |
+| **DELETE**| `/api/cart` | Customer | Xóa toàn bộ giỏ hàng |
+| **POST** | `/api/orders` | Customer | Đặt hàng (`placeOrder`), trừ tồn kho, xóa giỏ trong 1 transaction |
+| **GET** | `/api/orders/mine` | Customer | Xem danh sách đơn hàng đã mua của cá nhân |
+| **GET** | `/api/orders/{id}` | Customer/Admin | Xem chi tiết thông tin đơn hàng |
+| **PUT** | `/api/orders/{id}/pay` | Customer/Admin | Cập nhật trạng thái thanh toán đơn hàng |
+| **PUT** | `/api/admin/orders/{id}/deliver`| Admin | Cập nhật đơn hàng thành đã giao (`DELIVERED`) |
+| **POST** | `/api/admin/products` | Admin | Thêm sản phẩm mới vào kho |
+| **PUT** | `/api/admin/products/{id}` | Admin | Chỉnh sửa thông tin, giá, tồn kho sản phẩm |
+| **DELETE**| `/api/admin/products/{id}` | Admin | Xóa sản phẩm khỏi hệ thống |
+| **GET** | `/actuator/health` | Public | Kiểm tra trạng thái hoạt động của Service & Database |
 
-**API tối thiểu:**
+### 4. Thiết kế Thực thể Dữ liệu (Core Schema)
 
-| Method | Endpoint | Ý nghĩa |
+| Tên bảng | Các trường chính (Columns) | Ràng buộc chính (Constraints) |
 |---|---|---|
-| POST | `/api/auth/login` | Đăng nhập, không trả password |
-| GET | `/api/me` | Người dùng hiện tại |
-| GET | `/api/tickets` | Danh sách, có filter, đúng phạm vi |
-| POST | `/api/tickets` | Tạo ticket, có validation |
-| GET | `/api/tickets/{id}` | Chi tiết, kiểm tra quyền |
-| PATCH | `/api/tickets/{id}/status` | Đổi trạng thái, ghi lịch sử |
-| POST | `/api/tickets/{id}/comments` | Bình luận |
-| GET | `/api/dashboard/summary` | Thống kê thực từ DB |
-| GET | `/health`, `/ready` | Trạng thái dịch vụ |
-
-**Bảng dữ liệu:**
-
-| Bảng | Trường chính | Ràng buộc |
-|---|---|---|
-| `users` | id, email, password_hash, full_name, role, created_at | Email duy nhất, có vai trò |
-| `tickets` | id, code, title, description, priority, status, created_by, assigned_to, created_at, updated_at | FK tới users, index trạng thái và ngày |
-| `ticket_comments` | id, ticket_id, author_id, content, created_at | FK hợp lệ |
-| `ticket_history` | id, ticket_id, actor_id, old_status, new_status, changed_at | Lưu lịch sử trạng thái |
-
-**Dữ liệu mẫu:** tối thiểu 8 người dùng, 20 ticket (nhiều trạng thái), 10 bình luận.
-
-**Subdomain (nếu mở rộng):** `<DOMAIN>` (app chính: `/` → FE, `/api` → BE), `staging.<DOMAIN>` (thử nghiệm), `api.<DOMAIN>` và `admin.<DOMAIN>` là tùy chọn; DB chỉ nội bộ.
+| `users` | `id`, `email`, `password_hash`, `first_name`, `last_name`, `phone`, `role`, `created_at` | PK (`id`), `UNIQUE(email)`, `NOT NULL` |
+| `addresses`| `id`, `user_id`, `street`, `city`, `postal_code`, `country` | PK (`id`), FK (`user_id` → `users.id`) |
+| `products` | `id`, `name`, `slug`, `description`, `price`, `stock_quantity`, `category`, `image_url`, `rating`, `num_reviews`, `is_featured`, `created_at` | PK (`id`), `NOT NULL(name, price, stock_quantity)` |
+| `carts` | `id`, `user_id`, `created_at`, `updated_at` | PK (`id`), FK (`user_id` → `users.id`), 1-to-1 với `users` |
+| `cart_items`| `id`, `cart_id`, `product_id`, `quantity` | PK (`id`), FK (`cart_id`), FK (`product_id`), `quantity > 0` |
+| `orders` | `id`, `user_id`, `shipping_address_id`, `payment_method`, `items_price`, `shipping_price`, `tax_price`, `total_price`, `is_paid`, `paid_at`, `is_delivered`, `delivered_at`, `status`, `created_at` | PK (`id`), FK (`user_id`), FK (`shipping_address_id`), `status IN ('PENDING', 'CONFIRMED', 'SHIPPED', 'DELIVERED', 'CANCELLED')` |
+| `order_items`| `id`, `order_id`, `product_id`, `name`, `quantity`, `price`, `image_url` | PK (`id`), FK (`order_id`), FK (`product_id`) |

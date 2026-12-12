@@ -39,8 +39,6 @@ public class Order {
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 
-    public Order() {}
-
     @PrePersist
     public void prePersist() {
         if (this.createdAt == null) {

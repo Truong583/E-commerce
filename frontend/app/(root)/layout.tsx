@@ -1,7 +1,7 @@
 import Header from '@/components/shared/header';
 import Footer from '@/components/footer';
 
-export default function RootLayout({
+export default function StoreLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
