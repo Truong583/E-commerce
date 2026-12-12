@@ -76,8 +76,8 @@ Mọi phản hồi lỗi từ Backend đều bắt buộc trả đúng schema n�
 
 // Response 200 OK
 {
-  "accessToken": "eyJhbGciOiJIUzI1NiJ9...",
-  "refreshToken": "d9f1b2c3...",
+  "accessToken": "<jwt_access_token>",
+  "refreshToken": "<opaque_refresh_token>",
   "tokenType": "Bearer",
   "expiresIn": 900,
   "user": {
