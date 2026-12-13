@@ -1,0 +1,47 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:validate}
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: false
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+    shutdown:
+      enabled: false
+
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET}
+      access-token-expiration-seconds: ${JWT_ACCESS_EXPIRATION_SECONDS:900}
+      refresh-token-expiration-seconds: ${JWT_REFRESH_EXPIRATION_SECONDS:604800}
+      cookie-secure: ${APP_COOKIE_SECURE:true}
+    webhook:
+      secret: ${PAYMENT_WEBHOOK_SECRET}
+    rate-limit:
+      enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
+      login-max-attempts: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS:5}
+      login-window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
+  storage:
+    upload-dir: ${APP_UPLOAD_DIR:/tmp/uploads}
+    max-image-bytes: ${APP_MAX_IMAGE_BYTES:5242880}
+

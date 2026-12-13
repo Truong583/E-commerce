@@ -1,10 +1,10 @@
 spring:
   application:
-    name: myapppdt
+    name: prostore-backend
   datasource:
-    url: jdbc:postgresql://localhost:5432/pdt 
-    username: postgres 
-    password: 123
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/pdt}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:123}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -12,8 +12,12 @@ spring:
     show-sql: true
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.PostgreSQLDialect
         format_sql: true
+  servlet:
+    multipart:
+      enabled: true
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 management:
   endpoints:
@@ -31,3 +35,20 @@ info:
     name: E-Commerce Backend Service
     description: Monolith to Microservices project
     version: 1.0.0
+
+app:
+  security:
+    jwt:
+      secret: ${JWT_SECRET:local-dev-prostore-jwt-signing-key-at-least-32-bytes}
+      access-token-expiration-seconds: ${JWT_ACCESS_EXPIRATION_SECONDS:900}
+      refresh-token-expiration-seconds: ${JWT_REFRESH_EXPIRATION_SECONDS:604800}
+      cookie-secure: ${APP_COOKIE_SECURE:false}
+    webhook:
+      secret: ${PAYMENT_WEBHOOK_SECRET:local-dev-prostore-webhook-signing-key}
+    rate-limit:
+      enabled: ${AUTH_RATE_LIMIT_ENABLED:true}
+      login-max-attempts: ${AUTH_RATE_LIMIT_MAX_ATTEMPTS:5}
+      login-window-seconds: ${AUTH_RATE_LIMIT_WINDOW_SECONDS:60}
+  storage:
+    upload-dir: ${APP_UPLOAD_DIR:./uploads}
+    max-image-bytes: ${APP_MAX_IMAGE_BYTES:5242880}

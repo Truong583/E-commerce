@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 48" fill="none">
-  <rect width="40" height="40" rx="10" fill="#000" />
-  <path d="M12 28V14H22C24.5 14 26.5 16 26.5 18.5C26.5 21 24.5 23 22 23H16V28H12ZM16 19.5H21.5C22.3 19.5 23 19 23 18.5C23 18 22.3 17.5 21.5 17.5H16V19.5Z" fill="#FFF" />
-  <text x="50" y="28" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" fill="currentColor">ProStore</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
+  <rect x="1" y="1" width="38" height="38" rx="10" fill="#10131B" stroke="#D8A85A" stroke-width="1.5" />
+  <path d="M13 28.5V11.5H21.2C24.4 11.5 26.8 13.7 26.8 16.9C26.8 20.1 24.4 22.3 21.2 22.3H16.8V28.5H13ZM16.8 19.1H20.8C22.2 19.1 23.1 18.2 23.1 16.9C23.1 15.6 22.2 14.7 20.8 14.7H16.8V19.1Z" fill="#F4F2ED" />
+  <circle cx="28.5" cy="27" r="2.2" fill="#D8A85A" />
 </svg>
-

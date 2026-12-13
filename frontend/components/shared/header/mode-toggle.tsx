@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useTheme } from 'next-themes';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,13 +13,15 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { MoonIcon, SunIcon, SunMoon } from 'lucide-react';
 
+const emptySubscribe = () => () => {};
+
 const ModeToggle = () => {
   const { theme, setTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   if (!mounted) {
     return null;
@@ -30,7 +32,9 @@ const ModeToggle = () => {
       <DropdownMenuTrigger asChild>
         <Button
           variant='ghost'
-          className='focus-visible:ring-0 focus-visible:ring-offset-0'
+          size='icon'
+          aria-label='Toggle color theme'
+          className='h-9 w-9'
         >
           {theme === 'system' ? (
             <SunMoon />
@@ -41,7 +45,7 @@ const ModeToggle = () => {
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent align='end'>
         <DropdownMenuLabel>Appearance</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuCheckboxItem

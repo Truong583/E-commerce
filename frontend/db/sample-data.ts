@@ -1,0 +1,148 @@
+import { hashSync } from 'bcrypt-ts-edge';
+
+const sampleData = {
+  users: [
+    {
+      name: 'John Doe',
+      email: 'admin@example.com',
+      password: hashSync('123456', 10),
+      role: 'admin',
+    },
+    {
+      name: 'Jane Doe',
+      email: 'user@example.com',
+      password: hashSync('123456', 10),
+      role: 'user',
+    },
+  ],
+  products: [
+    {
+      name: 'Polo Sporting Stretch Shirt',
+      slug: 'polo-sporting-stretch-shirt',
+      category: 'Menswear & Style',
+      description:
+        'Classic Polo tailored shirt with breathable four-way stretch cotton. Holds a crisp silhouette from studio sessions to evening shoots.',
+      images: [
+        '/images/sample-products/p1-1.jpg',
+        '/images/sample-products/p1-2.jpg',
+      ],
+      price: 59.99,
+      brand: 'Polo',
+      rating: 4.8,
+      numReviews: 128,
+      stock: 15,
+      isFeatured: true,
+      banner: 'banner-1.jpg',
+      merchant: 'Shopee',
+      affiliateUrl: 'https://shopee.vn',
+      highlightTag: 'Director Pick',
+    },
+    {
+      name: 'Brooks Brothers Long Sleeve Shirt',
+      slug: 'brooks-brothers-long-sleeve-shirt',
+      category: 'Menswear & Style',
+      description:
+        'Non-iron woven Oxford with structured collar and clean drape. A staple layering piece curated for minimalist wardrobes.',
+      images: [
+        '/images/sample-products/p2-1.jpg',
+        '/images/sample-products/p2-2.jpg',
+      ],
+      price: 85.9,
+      brand: 'Brooks Brothers',
+      rating: 4.7,
+      numReviews: 94,
+      stock: 12,
+      isFeatured: true,
+      banner: 'banner-2.jpg',
+      merchant: 'TikTok Shop',
+      affiliateUrl: 'https://www.tiktok.com/shop',
+      highlightTag: 'Viral Drop',
+    },
+    {
+      name: 'Keychron Low-Profile Studio Kit',
+      slug: 'keychron-low-profile-studio-kit',
+      category: 'Tech & Setup',
+      description:
+        'Aluminum wireless mechanical desk setup essentials built for silent tactile workflow, clean cable management, and moody desk lighting.',
+      images: [
+        '/images/sample-products/p5-1.jpg',
+        '/images/sample-products/p5-2.jpg',
+      ],
+      price: 129.0,
+      brand: 'Atelier Tech',
+      rating: 4.9,
+      numReviews: 215,
+      stock: 18,
+      isFeatured: true,
+      banner: 'banner-1.jpg',
+      merchant: 'Shopee',
+      affiliateUrl: 'https://shopee.vn',
+      highlightTag: 'Creator Setup',
+    },
+    {
+      name: 'Tommy Hilfiger Classic Fit Jacket',
+      slug: 'tommy-hilfiger-classic-fit-dress-shirt',
+      category: 'Menswear & Style',
+      description:
+        'Tailored monochrome layering piece with subtle texture and reinforced cuffs. Effortless pairing over tees or knitwear.',
+      images: [
+        '/images/sample-products/p3-1.jpg',
+        '/images/sample-products/p3-2.jpg',
+      ],
+      price: 99.95,
+      brand: 'Tommy Hilfiger',
+      rating: 4.9,
+      numReviews: 64,
+      stock: 8,
+      isFeatured: false,
+      banner: null,
+      merchant: 'Lazada',
+      affiliateUrl: 'https://www.lazada.vn',
+      highlightTag: 'Top Rated',
+    },
+    {
+      name: 'Monolith ANC Studio Headphones',
+      slug: 'monolith-anc-studio-headphones',
+      category: 'Audio & Gear',
+      description:
+        'Deep cinematic soundstage with adaptive noise cancellation and 45-hour battery life for editing, travel, and deep focus.',
+      images: [
+        '/images/sample-products/p6-1.jpg',
+        '/images/sample-products/p6-2.jpg',
+      ],
+      price: 149.5,
+      brand: 'Soundcraft',
+      rating: 4.9,
+      numReviews: 176,
+      stock: 10,
+      isFeatured: true,
+      banner: 'banner-2.jpg',
+      merchant: 'Amazon',
+      affiliateUrl: 'https://www.amazon.com',
+      highlightTag: 'Editor Choice',
+    },
+    {
+      name: 'Calvin Klein Everyday Slim Essential',
+      slug: 'calvin-klein-slim-fit-stretch-shirt',
+      category: 'Lifestyle & EDC',
+      description:
+        'Lightweight daily essential designed for travel and fast-paced schedules. Wrinkle-resistant weave with modern slim cut.',
+      images: [
+        '/images/sample-products/p4-1.jpg',
+        '/images/sample-products/p4-2.jpg',
+      ],
+      price: 39.95,
+      brand: 'Calvin Klein',
+      rating: 4.6,
+      numReviews: 82,
+      stock: 20,
+      isFeatured: false,
+      banner: null,
+      merchant: 'TikTok Shop',
+      affiliateUrl: 'https://www.tiktok.com/shop',
+      highlightTag: 'Daily Essential',
+    },
+  ],
+};
+
+export default sampleData;
