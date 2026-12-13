@@ -1,6 +1,7 @@
 package com.myapp.myapp.service;
 
 import java.util.List;
+import java.util.Map;
 
 import com.myapp.myapp.dto.AddressRequest;
 import com.myapp.myapp.dto.AddressResponse;
@@ -25,6 +26,7 @@ public class AddressService {
     private final UserRepository userRepository;
     private final AddressMapper addressMapper;
     private final OwnershipGuard ownershipGuard;
+    private final AuditLogService auditLogService;
 
     @Transactional(readOnly = true)
     public List<AddressResponse> getMyAddresses(AuthenticatedUser currentUser) {
@@ -69,11 +71,18 @@ public class AddressService {
     @Transactional
     public void deleteAddress(AuthenticatedUser currentUser, Long addressId) {
         Address address = findAddressOrThrow(addressId);
+        Long ownerUserId = address.getUser().getId();
         ownershipGuard.requireOwnerOrAdmin(
                 currentUser,
-                address.getUser().getId(),
+                ownerUserId,
                 "Bạn không có quyền xóa địa chỉ này");
         addressRepository.delete(address);
+        auditLogService.record(
+                currentUser != null ? currentUser.getId() : null,
+                "ADDRESS_DELETED",
+                "ADDRESS",
+                addressId.toString(),
+                Map.of("ownerUserId", ownerUserId));
     }
 
     private Long requireActorId(AuthenticatedUser currentUser) {

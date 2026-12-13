@@ -37,6 +37,8 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       SPRING_JPA_HIBERNATE_DDL_AUTO: ${SPRING_JPA_HIBERNATE_DDL_AUTO:-validate}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?PAYMENT_WEBHOOK_SECRET is required}
+      APP_UPLOAD_DIR: ${APP_UPLOAD_DIR:-/tmp/uploads}
     depends_on:
       database:
         condition: service_healthy

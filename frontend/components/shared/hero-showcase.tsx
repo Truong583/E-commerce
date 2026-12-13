@@ -74,7 +74,7 @@ export default function HeroShowcase({
 
   return (
     <section
-      className='relative overflow-hidden rounded-3xl border border-border/60 bg-[#07080c] text-[#f4f2ed] min-h-[76vh] lg:min-h-[82vh] flex flex-col justify-between p-6 sm:p-10 lg:p-14'
+      className='relative overflow-hidden rounded-2xl sm:rounded-3xl border border-border/60 bg-[#07080c] text-[#f4f2ed] min-h-[70vh] sm:min-h-[76vh] lg:min-h-[82vh] flex flex-col justify-between p-5 sm:p-10 lg:p-14'
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >
@@ -105,8 +105,8 @@ export default function HeroShowcase({
       })}
 
       {/* Cinematic Vignette, Spotlight & Subtle Film Grain */}
-      <div className='pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-[#07080c]/92 via-[#07080c]/65 to-[#07080c]/25' />
-      <div className='pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[#07080c]/90 via-transparent to-[#07080c]/40' />
+      <div className='pointer-events-none absolute inset-0 z-10 bg-gradient-to-r from-[#07080c]/95 via-[#07080c]/82 to-[#07080c]/35' />
+      <div className='pointer-events-none absolute inset-0 z-10 bg-gradient-to-t from-[#07080c]/92 via-transparent to-[#07080c]/45' />
       <div className='pointer-events-none absolute inset-0 z-10 cinema-grain' />
 
       {/* Top Cinema Frame Bar */}
@@ -123,9 +123,9 @@ export default function HeroShowcase({
       {/* Main Editorial Centerpiece */}
       <div
         ref={textGroupRef}
-        className='relative z-20 my-auto py-12 lg:py-16 max-w-2xl space-y-6'
+        className='relative z-20 my-auto py-8 sm:py-12 lg:py-16 max-w-2xl space-y-5 sm:space-y-6'
       >
-        <h1 className='hero-reveal font-heading text-4xl sm:text-6xl lg:text-[4.25rem] font-semibold leading-[1.04] tracking-tight text-[#f4f2ed]'>
+        <h1 className='hero-reveal font-heading text-3xl sm:text-5xl lg:text-[4.25rem] font-semibold leading-[1.06] tracking-tight text-[#f4f2ed]'>
           {currentSlide.headline}
         </h1>
 
@@ -147,7 +147,11 @@ export default function HeroShowcase({
             asChild
             className='px-6 h-12 rounded-full border-[#f4f2ed]/25 bg-[#f4f2ed]/5 text-[#f4f2ed] hover:bg-[#f4f2ed]/15 hover:text-[#f4f2ed]'
           >
-            <Link href='/search'>{dict.hero.secondaryCta}</Link>
+            <Link href={currentSlide.ctaHref === '/search' ? '#curated-drops' : '/search'}>
+              {currentSlide.ctaHref === '/search'
+                ? dict.hero.slides[0].ctaLabel
+                : dict.hero.secondaryCta}
+            </Link>
           </Button>
         </div>
       </div>
@@ -193,7 +197,7 @@ export default function HeroShowcase({
         </div>
 
         {featuredPick ? (
-          <div className='rounded-2xl bg-[#0b0d14]/80 backdrop-blur-md border border-[#f4f2ed]/15 px-5 py-3.5 flex items-center justify-between gap-5 sm:min-w-[320px]'>
+          <div className='w-full lg:w-auto sm:min-w-[320px] rounded-2xl bg-[#0b0d14]/80 backdrop-blur-md border border-[#f4f2ed]/15 px-4 sm:px-5 py-3.5 flex items-center justify-between gap-4 sm:gap-5'>
             <Link
               href={`/product/${featuredPick.slug}`}
               className='min-w-0 group'

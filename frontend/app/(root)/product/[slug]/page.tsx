@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowUpRight, Star } from 'lucide-react';
@@ -9,6 +10,26 @@ import { getProductBySlug } from '@/lib/actions/product.actions';
 import { getMyCart } from '@/lib/actions/cart.actions';
 import { getServerI18n } from '@/lib/i18n-server';
 import AddToCart from '@/components/shared/product/add-to-cart';
+
+export async function generateMetadata(props: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await props.params;
+  const product = await getProductBySlug(slug);
+  if (!product) {
+    return { title: 'Product Not Found' };
+  }
+  const description = product.description.slice(0, 155);
+  return {
+    title: product.name,
+    description,
+    openGraph: {
+      title: product.name,
+      description,
+      images: product.images?.[0] ? [{ url: product.images[0] }] : undefined,
+    },
+  };
+}
 
 const ProductDetailsPage = async (props: {
   params: Promise<{ slug: string }>;

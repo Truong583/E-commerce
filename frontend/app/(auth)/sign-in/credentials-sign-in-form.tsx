@@ -71,7 +71,11 @@ export default function CredentialsSignInForm() {
 
         <div className='text-sm text-center text-muted-foreground'>
           Don&apos;t have an account?{' '}
-          <Link href='/sign-up' target='_self' className='link'>
+          <Link
+            href='/sign-up'
+            target='_self'
+            className='text-primary font-medium underline underline-offset-4 hover:opacity-85'
+          >
             Sign Up
           </Link>
         </div>

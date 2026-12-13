@@ -210,30 +210,30 @@ type SalesDataType = {
 // Get sales data and order summary
 export async function getOrderSummary() {
   await requireAdmin();
-  const ordersCount = await prisma.order.count();
-  const productsCount = await prisma.product.count();
-  const usersCount = await prisma.user.count();
-
-  const totalSales = await prisma.order.aggregate({
-    _sum: { totalPrice: true },
-  });
-
-  const salesDataRaw = await prisma.$queryRaw<
-    Array<{ month: string; totalSales: Prisma.Decimal }>
-  >`SELECT to_char("createdAt", 'MM/YY') as "month", sum("totalPrice") as "totalSales" FROM "Order" GROUP BY to_char("createdAt", 'MM/YY')`;
+  const [ordersCount, productsCount, usersCount, totalSales, salesDataRaw, latestOrders] =
+    await Promise.all([
+      prisma.order.count(),
+      prisma.product.count(),
+      prisma.user.count(),
+      prisma.order.aggregate({
+        _sum: { totalPrice: true },
+      }),
+      prisma.$queryRaw<
+        Array<{ month: string; totalSales: Prisma.Decimal }>
+      >`SELECT to_char("createdAt", 'MM/YY') as "month", sum("totalPrice") as "totalSales" FROM "Order" GROUP BY to_char("createdAt", 'MM/YY')`,
+      prisma.order.findMany({
+        orderBy: { createdAt: 'desc' },
+        include: {
+          user: { select: { name: true } },
+        },
+        take: 6,
+      }),
+    ]);
 
   const salesData: SalesDataType = salesDataRaw.map((entry) => ({
     month: entry.month,
     totalSales: Number(entry.totalSales),
   }));
-
-  const latestOrders = await prisma.order.findMany({
-    orderBy: { createdAt: 'desc' },
-    include: {
-      user: { select: { name: true } },
-    },
-    take: 6,
-  });
 
   return {
     ordersCount,

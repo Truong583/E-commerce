@@ -74,12 +74,12 @@ export default function DirectorsCut({
   return (
     <section
       ref={sectionRef}
-      className='relative overflow-hidden rounded-3xl border border-border/70 bg-card my-6'
+      className='relative overflow-hidden rounded-2xl sm:rounded-3xl border border-border/70 bg-card my-6'
     >
       <div className='pointer-events-none absolute inset-0 cinema-spotlight' />
 
       <div className='relative grid grid-cols-1 lg:grid-cols-12 items-center'>
-        <div className='lg:col-span-6 p-8 sm:p-12 lg:p-14 space-y-6'>
+        <div className='lg:col-span-6 p-6 sm:p-12 lg:p-14 space-y-5 sm:space-y-6'>
           <p className='dc-reveal text-xs font-semibold text-primary'>
             {dict.home.directorsCutKicker}
             {product.merchant ? ` • ${product.merchant}` : ''}

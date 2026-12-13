@@ -3,6 +3,7 @@
 .dockerignore
 Dockerfile
 target/
+uploads/
 .env
 .env.*
 *.log

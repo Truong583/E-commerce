@@ -91,8 +91,8 @@ const ProductCard = ({
           ) : null}
         </div>
 
-        {/* Glassmorphic action bar sliding up on hover */}
-        <div className='absolute inset-x-3 bottom-3 z-20 flex items-center gap-2 translate-y-2 opacity-0 transition-all duration-300 ease-out group-hover:translate-y-0 group-hover:opacity-100 motion-reduce:translate-y-0'>
+        {/* Glassmorphic action bar: always reachable on mobile/touch, hover/focus-revealed on desktop */}
+        <div className='absolute inset-x-3 bottom-3 z-20 flex items-center gap-2 opacity-100 translate-y-0 md:translate-y-2 md:opacity-0 transition-all duration-300 ease-out md:group-hover:translate-y-0 md:group-hover:opacity-100 md:group-focus-within:translate-y-0 md:group-focus-within:opacity-100 motion-reduce:translate-y-0'>
           <Link
             href={`/product/${product.slug}`}
             className='flex-1 rounded-full bg-background/85 backdrop-blur-md border border-border/60 py-2 text-center text-xs font-medium text-foreground transition-colors hover:bg-background active:scale-[0.98]'

@@ -1,6 +1,8 @@
 "use client"
 
 import * as React from "react"
+import { createPortal } from "react-dom"
+import { X } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface SheetContextType {
@@ -51,24 +53,49 @@ const SheetContent = React.forwardRef<
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, children, ...props }, ref) => {
   const { open, setOpen } = useSheet()
-  if (!open) return null
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+
+  React.useEffect(() => {
+    if (!open) return
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [open, setOpen])
+
+  if (!open || typeof document === "undefined") return null
+
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex justify-end">
       <div
-        className="fixed inset-0 bg-black/80 transition-opacity"
+        className="fixed inset-0 bg-black/75 backdrop-blur-xs transition-opacity"
         onClick={() => setOpen(false)}
+        aria-hidden="true"
       />
       <div
         ref={ref}
+        role="dialog"
+        aria-modal="true"
         className={cn(
-          "relative z-50 h-full w-3/4 max-w-sm border-l bg-background p-6 shadow-lg transition ease-in-out",
+          "relative z-10 h-full w-4/5 max-w-sm border-l border-border bg-card text-card-foreground p-6 shadow-2xl transition ease-in-out",
           className
         )}
         {...props}
       >
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          aria-label="Close menu"
+          className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
+        >
+          <X className="h-4 w-4" />
+        </button>
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 })
 SheetContent.displayName = "SheetContent"

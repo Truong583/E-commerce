@@ -32,7 +32,9 @@ const ModeToggle = () => {
       <DropdownMenuTrigger asChild>
         <Button
           variant='ghost'
-          className='focus-visible:ring-0 focus-visible:ring-offset-0'
+          size='icon'
+          aria-label='Toggle color theme'
+          className='h-9 w-9'
         >
           {theme === 'system' ? (
             <SunMoon />
@@ -43,7 +45,7 @@ const ModeToggle = () => {
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>
+      <DropdownMenuContent align='end'>
         <DropdownMenuLabel>Appearance</DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuCheckboxItem

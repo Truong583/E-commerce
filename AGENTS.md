@@ -24,9 +24,9 @@ D:\Du_An_Thuong_Mai_Dien_Tu\
 ├── frontend/                  # Next.js 16.4.6 (App Router, standalone), React 19.3, TS, Tailwind v4, Prisma 6.19, Dockerfile
 ├── backend/                   # Java 21, Spring Boot 4.1.2, JPA, Validation, Actuator, PostgreSQL, Dockerfile
 ├── infra/                     # Docker Compose (3 services: db, backend, frontend on 127.0.0.1) & Host Nginx vhost template
-├── database/                  # SQL Migrations (V1__init_schema.sql) & Seeds (V2__seed_data.sql)
-├── scripts/                   # Chờ bổ sung ops scripts (deploy.sh, verify.sh, backup.sh, rollback.sh)
-├── docs/                      # Đã có SPEC.md, database/ERD.md, api/API_CONTRACT.md; chờ incidents/tong-hop.md
+├── database/                  # SQL Migrations (V1, V3, V4) & Seeds (database/seeds/V2__seed_data.sql)
+├── scripts/                   # Ops scripts đã hoàn thiện: backup.sh, restore.sh, verify.sh, deploy.sh, rollback.sh
+├── docs/                      # SPEC.md, database/ERD.md, api/API_CONTRACT.md, incidents/SECURITY_AUDIT_BUOI_08.md, architecture/PERFORMANCE_BENCHMARK_BUOI_09.md
 ├── PROJECT_STANDARD.md        # Bộ quy chuẩn bắt buộc toàn dự án
 ├── README.md                  # Giới thiệu tổng quan
 ├── ROADMAP.md                 # Lộ trình tham khảo backend/microservices
@@ -34,7 +34,7 @@ D:\Du_An_Thuong_Mai_Dien_Tu\
 └── LEARNING_NOTES.md          # Ghi chú bài học & fix lỗi
 ```
 
-> **Lưu ý các thành phần trong `PROJECT_STANDARD.md` chưa hoàn thiện nội dung:** `scripts/` (`deploy.sh`, `verify.sh`, `backup.sh`, `rollback.sh`), `docs/incidents/`, `docs/tong-hop.md`, và `.github/workflows/cd.yml`. Không giả định chúng đã tồn tại trước khi kiểm tra.
+> **Lưu ý các thành phần đã hoàn thiện so với bản kế hoạch ban đầu:** `scripts/` (`backup.sh`, `restore.sh`, `verify.sh`, `deploy.sh`, `rollback.sh`), `docs/incidents/SECURITY_AUDIT_BUOI_08.md`, `docs/architecture/PERFORMANCE_BENCHMARK_BUOI_09.md`, và `database/migrations/V1..V4` đã có đầy đủ nội dung và đã kiểm chứng. Phần chưa tạo riêng chỉ còn `.github/workflows/cd.yml` (hiện triển khai Production qua `scripts/deploy.sh` & `scripts/rollback.sh`).
 
 ---
 
@@ -46,11 +46,10 @@ Hiện tại **Frontend** và **Backend** đang tồn tại song song với **ha
    - Dùng `prisma/schema.prisma` và `db/prisma.ts` (extended client có kiểu chặt) với khóa chính **UUID** (`@db.Uuid`), tên model PascalCase (`Product`, `User`, `Order`, `OrderItem`, `Review`, `Cart`, `Account`, `Session`, `VerificationToken`).
    - Toàn bộ nghiệp vụ nằm trong Next.js Server Actions (`lib/actions/*.actions.ts`), xác thực bằng NextAuth v5 (`auth.ts`, `types/next-auth.d.ts`, `bcrypt-ts-edge`, JWT strategy) và phân quyền tập trung qua `lib/auth-guard.ts` (`requireAuth`, `requireCurrentUser`, `requireAdmin`).
    - Middleware (`middleware.ts`) quản lý cookie `sessionCartId` (`httpOnly`, `sameSite: lax`, `secure` trên prod) và bảo vệ route (`/shipping-address`, `/payment-method`, `/place-order`, `/profile`, `/user`, `/order`, `/admin`).
-2. **Backend (`backend/`) là Spring Boot REST API độc lập:**
-   - Dùng Spring Data JPA với khóa chính **`Long` auto-increment (`GenerationType.IDENTITY`)**, tên bảng thường (`products`, `users`, `address`, `carts`, `cart_items`, `orders`, `order_items`).
-   - Các API hiện có: `/api/products`, `/api/users`, `/api/cart` (dùng header `X-USER-ID`), `/api/orders` (dùng header `X-USER-ID`), và Spring Boot Actuator (`/actuator/*`).
-   - Đã có `application-prod.yaml` (`ddl-auto: validate`, chỉ expose `/actuator/health`, tắt `shutdown`), `@Valid` Bean Validation, `GlobalExceptionHandler` (`@RestControllerAdvice` + `ApiErrorResponse` chuẩn hóa 400/403/404/500 không lộ stacktrace), `UserUpsertRequest` chống Mass Assignment, và tầng `mapper/` tách biệt.
-   - **Những phần mục tiêu của `PROJECT_STANDARD.md` mà Backend chưa có:** Spring Security / JWT Auth (`/api/auth/register`, `/api/auth/login`), `@PreAuthorize` RBAC (`CUSTOMER` / `ADMIN`), endpoint `/api/orders/{id}/pay`, `/api/admin/orders/{id}/deliver`, `/api/admin/products/*`.
+2. **Backend (`backend/`) là Spring Boot REST API độc lập (đã chuẩn hóa theo `V1__init_schema.sql`):**
+   - Dùng Spring Data JPA với khóa chính **`Long` (`BIGSERIAL`)**, khớp schema SQL `V1..V4` (`roles`, `users`, `user_sessions`, `audit_logs`, `addresses`, `categories`, `products`, `carts`, `cart_items`, `orders`, `order_items`, `payment_events`).
+   - Đã hoàn thiện đầy đủ: JWT Auth (`/api/auth/{register,login,refresh,logout}` + SHA-256 refresh session rotation + `HttpOnly; SameSite=Lax` cookie), `AuthRateLimiter` (`429`), `@PreAuthorize` RBAC (`CUSTOMER`/`ADMIN`), Anti-IDOR `OwnershipGuard`, Catalog/Cart/Order/Webhook HMAC-SHA256 Idempotent (`FOR UPDATE` + atomic stock + `OrderStateMachine`), 3 báo cáo SQL Aggregation + CSV RFC-4180 (`/api/admin/reports/*`), Upload ảnh kiểm tra magic bytes (`/api/admin/uploads/images`, `/api/uploads/{fileName}`), `AuditLogService` (`REQUIRES_NEW` cho `LOGIN_FAILED`/`LOGIN_RATE_LIMITED`), Security Headers (`CSP`, `Permissions-Policy`, `X-Frame-Options`, `Referrer-Policy`), và bộ **28 integration tests**.
+   - Đã có `application-prod.yaml` (`ddl-auto: validate`, chỉ expose `/actuator/health`, tắt `shutdown`, `APP_UPLOAD_DIR=/tmp/uploads`), `@Valid` Bean Validation, `GlobalExceptionHandler` (`ApiErrorResponse` chuẩn hóa 400/401/403/404/409/413/422/429/500 không lộ stacktrace).
 
 **Quy tắc cho Agent:**
 - Khi thao tác DB (`prisma db push`, `prisma migrate`, hoặc chạy Spring Boot `ddl-auto: update`), **luôn kiểm tra xem thay đổi có ảnh hưởng đến schema còn lại hay không**.

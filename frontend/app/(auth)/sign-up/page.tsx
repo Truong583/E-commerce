@@ -26,17 +26,21 @@ export default async function SignUpPage(props: {
 
   return (
     <div className='w-full max-w-md mx-auto'>
-      <Card>
-        <CardHeader className='space-y-4'>
-          <Link href='/' className='flex-center'>
+      <Card className='rounded-2xl border-border/70'>
+        <CardHeader className='space-y-3'>
+          <Link href='/' className='flex-center gap-2.5'>
             <Image
               src='/images/logo.svg'
-              width={100}
-              height={100}
+              width={40}
+              height={40}
               alt={`${APP_NAME} logo`}
+              className='h-10 w-10'
             />
+            <span className='font-heading text-2xl font-semibold tracking-tight text-foreground'>
+              {APP_NAME}
+            </span>
           </Link>
-          <CardTitle className='text-center'>Create Account</CardTitle>
+          <CardTitle className='text-center font-heading text-2xl'>Create Account</CardTitle>
           <CardDescription className='text-center'>
             Enter your information below to create your account
           </CardDescription>

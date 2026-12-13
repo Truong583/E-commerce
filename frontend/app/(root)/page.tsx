@@ -61,7 +61,11 @@ const HomePage = async () => {
       }));
   }
 
-  const spotlightProduct = catalogProducts[2] ?? catalogProducts[0] ?? null;
+  const spotlightProduct =
+    catalogProducts.find((p) => p.stock > 0 && p.slug !== catalogProducts[0]?.slug) ??
+    catalogProducts.find((p) => p.stock > 0) ??
+    catalogProducts[0] ??
+    null;
 
   return (
     <div className='space-y-4'>

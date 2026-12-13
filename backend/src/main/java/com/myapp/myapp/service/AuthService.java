@@ -2,12 +2,14 @@ package com.myapp.myapp.service;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
 
 import com.myapp.myapp.dto.auth.AuthResponse;
 import com.myapp.myapp.dto.auth.AuthUserResponse;
 import com.myapp.myapp.dto.auth.LoginRequest;
 import com.myapp.myapp.dto.auth.RegisterRequest;
 import com.myapp.myapp.exception.ConflictException;
+import com.myapp.myapp.exception.TooManyRequestsException;
 import com.myapp.myapp.exception.UnauthorizedException;
 import com.myapp.myapp.model.Role;
 import com.myapp.myapp.model.User;
@@ -16,6 +18,7 @@ import com.myapp.myapp.model.UserSession;
 import com.myapp.myapp.repository.RoleRepository;
 import com.myapp.myapp.repository.UserRepository;
 import com.myapp.myapp.repository.UserSessionRepository;
+import com.myapp.myapp.security.AuthRateLimiter;
 import com.myapp.myapp.security.AuthenticatedUser;
 import com.myapp.myapp.security.JwtProperties;
 import com.myapp.myapp.security.JwtService;
@@ -37,6 +40,8 @@ public class AuthService {
     private final JwtService jwtService;
     private final JwtProperties jwtProperties;
     private final OwnershipGuard ownershipGuard;
+    private final AuditLogService auditLogService;
+    private final AuthRateLimiter authRateLimiter;
 
     @Transactional
     public AuthResponse register(RegisterRequest request, String userAgent, String ipAddress) {
@@ -64,12 +69,53 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request, String userAgent, String ipAddress) {
         String normalizedEmail = normalizeEmail(request.email());
-        User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(() -> new UnauthorizedException("Email hoặc mật khẩu không đúng"));
+        String safeIp = StringUtils.hasText(ipAddress) ? truncate(ipAddress, 64) : "unknown";
+        String rateLimitKey = safeIp + ":" + normalizedEmail;
 
-        if (!user.isActive() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        try {
+            authRateLimiter.checkAllowed(rateLimitKey);
+        } catch (TooManyRequestsException ex) {
+            auditLogService.recordInNewTransaction(
+                    null,
+                    "LOGIN_RATE_LIMITED",
+                    "AUTH",
+                    truncate(normalizedEmail, 64),
+                    Map.of("email", normalizedEmail, "ipAddress", safeIp, "retryAfterSeconds", ex.getRetryAfterSeconds()));
+            throw ex;
+        }
+
+        User user = userRepository.findByEmailIgnoreCase(normalizedEmail).orElse(null);
+
+        if (user == null) {
+            authRateLimiter.recordFailure(rateLimitKey);
+            auditLogService.recordInNewTransaction(
+                    null,
+                    "LOGIN_FAILED",
+                    "AUTH",
+                    truncate(normalizedEmail, 64),
+                    Map.of("email", normalizedEmail, "reason", "INVALID_CREDENTIALS", "ipAddress", safeIp));
             throw new UnauthorizedException("Email hoặc mật khẩu không đúng");
         }
+
+        if (!user.isActive() || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            authRateLimiter.recordFailure(rateLimitKey);
+            String reason = !user.isActive() ? "ACCOUNT_INACTIVE" : "INVALID_CREDENTIALS";
+            auditLogService.recordInNewTransaction(
+                    user.getId(),
+                    "LOGIN_FAILED",
+                    "AUTH",
+                    user.getId().toString(),
+                    Map.of("email", normalizedEmail, "reason", reason, "ipAddress", safeIp));
+            throw new UnauthorizedException("Email hoặc mật khẩu không đúng");
+        }
+
+        authRateLimiter.recordSuccess(rateLimitKey);
+        auditLogService.record(
+                user,
+                "LOGIN_SUCCESS",
+                "AUTH",
+                user.getId().toString(),
+                Map.of("email", normalizedEmail, "ipAddress", safeIp));
 
         return issueTokensAndSession(user, userAgent, ipAddress);
     }

@@ -1,11 +1,13 @@
 import Pagination from '@/components/shared/pagination';
 import ProductCard from '@/components/shared/product/product-card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   getAllCategories,
   getAllProducts,
 } from '@/lib/actions/product.actions';
 import { getServerI18n } from '@/lib/i18n-server';
+import { SearchIcon } from 'lucide-react';
 import Link from 'next/link';
 
 const prices = [
@@ -116,77 +118,96 @@ const SearchPage = async (props: {
     price !== 'all';
 
   return (
-    <div className='grid grid-cols-1 md:grid-cols-5 gap-8 my-6'>
-      {/* Sidebar filters */}
-      <aside className='space-y-8 border-b md:border-b-0 md:border-r border-border/70 pb-6 md:pb-0 md:pr-6'>
-        <div>
-          <h2 className='font-heading text-lg font-semibold mb-3'>
-            {dict.search.department}
-          </h2>
-          <ul className='space-y-2 text-sm'>
-            <li>
-              <Link
-                className={`transition-colors hover:text-foreground ${
-                  category === 'all' || category === ''
-                    ? 'font-semibold text-primary'
-                    : 'text-muted-foreground'
-                }`}
-                href={getFilterUrl({ c: 'all' })}
-              >
-                {dict.search.any}
-              </Link>
-            </li>
-            {categories.map((x) => (
-              <li key={x.category}>
-                <Link
-                  className={`transition-colors hover:text-foreground ${
-                    x.category === category
-                      ? 'font-semibold text-primary'
-                      : 'text-muted-foreground'
-                  }`}
-                  href={getFilterUrl({ c: x.category })}
-                >
-                  {x.category}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
+    <div className='space-y-6 my-6'>
+      {/* Mobile keyword search bar */}
+      <form
+        action='/search'
+        method='GET'
+        className='flex md:hidden items-center gap-2'
+      >
+        <Input
+          name='q'
+          type='search'
+          defaultValue={q === 'all' ? '' : q}
+          placeholder={dict.nav.searchPlaceholder}
+          className='h-10 flex-1'
+        />
+        <Button type='submit' size='icon' className='h-10 w-10 shrink-0' aria-label='Search'>
+          <SearchIcon className='h-4 w-4' />
+        </Button>
+      </form>
 
-        <div>
-          <h2 className='font-heading text-lg font-semibold mb-3'>
-            {dict.search.price}
-          </h2>
-          <ul className='space-y-2 text-sm'>
-            <li>
-              <Link
-                className={`transition-colors hover:text-foreground ${
-                  price === 'all'
-                    ? 'font-semibold text-primary'
-                    : 'text-muted-foreground'
-                }`}
-                href={getFilterUrl({ p: 'all' })}
-              >
-                {dict.search.any}
-              </Link>
-            </li>
-            {prices.map((p) => (
-              <li key={p.value}>
+      <div className='grid grid-cols-1 md:grid-cols-5 gap-6 md:gap-8'>
+        {/* Sidebar filters (compact pills on mobile, vertical sidebar on md+) */}
+        <aside className='space-y-5 md:space-y-8 border-b md:border-b-0 md:border-r border-border/70 pb-5 md:pb-0 md:pr-6'>
+          <div>
+            <h2 className='font-heading text-base md:text-lg font-semibold mb-2.5 md:mb-3'>
+              {dict.search.department}
+            </h2>
+            <ul className='flex flex-wrap gap-2 md:flex-col md:gap-0 md:space-y-2 text-xs sm:text-sm'>
+              <li>
                 <Link
-                  className={`transition-colors hover:text-foreground tabular-nums ${
-                    p.value === price
-                      ? 'font-semibold text-primary'
-                      : 'text-muted-foreground'
+                  className={`inline-block rounded-full px-3 py-1.5 md:rounded-none md:px-0 md:py-0 transition-colors ${
+                    category === 'all' || category === ''
+                      ? 'bg-primary text-primary-foreground font-medium md:bg-transparent md:text-primary md:font-semibold'
+                      : 'bg-secondary text-muted-foreground hover:text-foreground md:bg-transparent'
                   }`}
-                  href={getFilterUrl({ p: p.value })}
+                  href={getFilterUrl({ c: 'all' })}
                 >
-                  {p.name}
+                  {dict.search.any}
                 </Link>
               </li>
-            ))}
-          </ul>
-        </div>
-      </aside>
+              {categories.map((x) => (
+                <li key={x.category}>
+                  <Link
+                    className={`inline-block rounded-full px-3 py-1.5 md:rounded-none md:px-0 md:py-0 transition-colors ${
+                      x.category === category
+                        ? 'bg-primary text-primary-foreground font-medium md:bg-transparent md:text-primary md:font-semibold'
+                        : 'bg-secondary text-muted-foreground hover:text-foreground md:bg-transparent'
+                    }`}
+                    href={getFilterUrl({ c: x.category })}
+                  >
+                    {x.category}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div>
+            <h2 className='font-heading text-base md:text-lg font-semibold mb-2.5 md:mb-3'>
+              {dict.search.price}
+            </h2>
+            <ul className='flex flex-wrap gap-2 md:flex-col md:gap-0 md:space-y-2 text-xs sm:text-sm'>
+              <li>
+                <Link
+                  className={`inline-block rounded-full px-3 py-1.5 md:rounded-none md:px-0 md:py-0 transition-colors ${
+                    price === 'all'
+                      ? 'bg-primary text-primary-foreground font-medium md:bg-transparent md:text-primary md:font-semibold'
+                      : 'bg-secondary text-muted-foreground hover:text-foreground md:bg-transparent'
+                  }`}
+                  href={getFilterUrl({ p: 'all' })}
+                >
+                  {dict.search.any}
+                </Link>
+              </li>
+              {prices.map((p) => (
+                <li key={p.value}>
+                  <Link
+                    className={`inline-block rounded-full px-3 py-1.5 md:rounded-none md:px-0 md:py-0 transition-colors tabular-nums ${
+                      p.value === price
+                        ? 'bg-primary text-primary-foreground font-medium md:bg-transparent md:text-primary md:font-semibold'
+                        : 'bg-secondary text-muted-foreground hover:text-foreground md:bg-transparent'
+                    }`}
+                    href={getFilterUrl({ p: p.value })}
+                  >
+                    {p.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </aside>
 
       {/* Main results */}
       <div className='md:col-span-4 space-y-6'>
@@ -265,6 +286,7 @@ const SearchPage = async (props: {
         {products.totalPages > 1 ? (
           <Pagination page={page} totalPages={products.totalPages} />
         ) : null}
+      </div>
       </div>
     </div>
   );

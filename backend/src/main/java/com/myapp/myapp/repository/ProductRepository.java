@@ -1,23 +1,52 @@
 package com.myapp.myapp.repository;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.stereotype.Repository;
+import java.util.Optional;
 
 import com.myapp.myapp.model.Product;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 
 @Repository
-public interface ProductRepository extends JpaRepository<Product, Long> {
+public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
 
-    // Tìm sản phẩm có tên chứa keyword, không phân biệt hoa/thường
-    // JPA tự sinh SQL: WHERE LOWER(name) LIKE LOWER('%keyword%')
-    Page<Product> findByNameContainingIgnoreCase(String keyword, Pageable pageable);
+    @Override
+    @EntityGraph(attributePaths = {"category"})
+    Page<Product> findAll(Specification<Product> spec, Pageable pageable);
 
-    // Tìm theo danh mục, có phân trang
-    Page<Product> findByCategoryIgnoreCase(String category, Pageable pageable);
+    Optional<Product> findBySlugIgnoreCase(String slug);
 
-    // Tìm theo tên VÀ danh mục cùng lúc
-    Page<Product> findByNameContainingIgnoreCaseAndCategoryIgnoreCase(
-            String keyword, String category, Pageable pageable);
+    boolean existsBySlugIgnoreCase(String slug);
+
+    boolean existsBySlugIgnoreCaseAndIdNot(String slug, Long id);
+
+    long countByCategoryIdAndActiveTrue(Long categoryId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = false)
+    @Query("""
+            UPDATE Product p
+            SET p.stockQuantity = p.stockQuantity - :quantity,
+                p.updatedAt = CURRENT_TIMESTAMP
+            WHERE p.id = :productId
+              AND p.active = true
+              AND p.productType = com.myapp.myapp.model.ProductType.DIRECT
+              AND p.stockQuantity >= :quantity
+            """)
+    int deductStockIfAvailable(@Param("productId") Long productId, @Param("quantity") int quantity);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = false)
+    @Query("""
+            UPDATE Product p
+            SET p.stockQuantity = p.stockQuantity + :quantity,
+                p.updatedAt = CURRENT_TIMESTAMP
+            WHERE p.id = :productId
+            """)
+    int restoreStock(@Param("productId") Long productId, @Param("quantity") int quantity);
 }

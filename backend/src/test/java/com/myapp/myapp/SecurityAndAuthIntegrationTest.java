@@ -20,6 +20,7 @@ import com.myapp.myapp.model.Role;
 import com.myapp.myapp.model.User;
 import com.myapp.myapp.model.UserRole;
 import com.myapp.myapp.repository.AddressRepository;
+import com.myapp.myapp.repository.AuditLogRepository;
 import com.myapp.myapp.repository.RoleRepository;
 import com.myapp.myapp.repository.UserRepository;
 import com.myapp.myapp.repository.UserSessionRepository;
@@ -61,6 +62,9 @@ class SecurityAndAuthIntegrationTest {
     private AddressRepository addressRepository;
 
     @Autowired
+    private AuditLogRepository auditLogRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -81,6 +85,7 @@ class SecurityAndAuthIntegrationTest {
         transactionTemplate.executeWithoutResult(status -> {
             for (String email : createdEmails) {
                 userRepository.findByEmailIgnoreCase(email).ifPresent(user -> {
+                    auditLogRepository.deleteByActorUserId(user.getId());
                     userSessionRepository.deleteByUserId(user.getId());
                     addressRepository.deleteByUserId(user.getId());
                     userRepository.delete(user);
