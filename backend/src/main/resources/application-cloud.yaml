@@ -1,0 +1,13 @@
+# Cloud PaaS Profile (Render + Neon Serverless PostgreSQL)
+# Activated alongside 'prod': SPRING_PROFILES_ACTIVE=prod,cloud
+# Inherits all prod security, ddl-auto=validate, Actuator lockdown, and error masking.
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: ${SPRING_DB_POOL_MAX:5}
+      minimum-idle: ${SPRING_DB_POOL_MIN_IDLE:0}
+      idle-timeout: 120000
+      max-lifetime: 240000
+      keepalive-time: 60000
+      connection-timeout: 30000
+
