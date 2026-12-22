@@ -1,15 +1,14 @@
-import { auth } from '@/auth';
-import { getMyCart } from '@/lib/actions/cart.actions';
-import { getUserById } from '@/lib/actions/user.actions';
 import { Metadata } from 'next';
-import { redirect } from 'next/navigation';
-import { ShippingAddress } from '@/types';
-import CheckoutSteps from '@/components/shared/checkout-steps';
-import { Card, CardContent } from '@/components/ui/card';
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
+import { redirect } from 'next/navigation';
+import CheckoutSteps from '@/components/shared/checkout-steps';
 import OrderItemsTable from '@/components/shared/order-items-table';
 import OrderSummaryCard from '@/components/shared/order-summary-card';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { getMyCart } from '@/lib/actions/cart.actions';
+import { requireCurrentUser } from '@/lib/auth-guard';
+import { getSession } from '@/lib/session';
 import PlaceOrderForm from './place-order-form';
 
 export const metadata: Metadata = {
@@ -20,16 +19,17 @@ const PlaceOrderPage = async () => {
   const cart = await getMyCart();
   if (!cart || cart.items.length === 0) redirect('/cart');
 
-  const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) throw new Error('User not found');
+  const session = await getSession();
+  if (!session?.user?.id) {
+    redirect('/sign-in?callbackUrl=/place-order');
+  }
 
-  const user = await getUserById(userId);
+  const user = await requireCurrentUser();
 
   if (!user.address) redirect('/shipping-address');
   if (!user.paymentMethod) redirect('/payment-method');
 
-  const userAddress = user.address as ShippingAddress;
+  const userAddress = user.address;
 
   return (
     <>

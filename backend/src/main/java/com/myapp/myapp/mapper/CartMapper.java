@@ -57,6 +57,7 @@ public class CartMapper {
         response.setItemId(item.getId());
         response.setProductId(item.getProduct().getId());
         response.setProductName(item.getProduct().getName());
+        response.setProductSlug(item.getProduct().getSlug());
         response.setImageUrl(item.getProduct().getImageUrl());
         response.setQuantity(item.getQuantity());
         response.setUnitPrice(unitPrice);

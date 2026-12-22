@@ -1,38 +1,52 @@
 'use server';
 
-import { signIn, signOut } from '@/auth';
-import { requireAdmin, requireCurrentUser } from '@/lib/auth-guard';
+import { revalidatePath } from 'next/cache';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { isRedirectError } from 'next/dist/client/components/redirect-error';
+import { z } from 'zod';
 import {
+  PAYMENT_METHOD_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+  backendFetch,
+  type BackendAddressResponse,
+  type BackendAuthResponse,
+  type BackendUserResponse,
+} from '@/lib/backend-api';
+import { requireAdmin, requireAuth, requireCurrentUser } from '@/lib/auth-guard';
+import { PAGE_SIZE } from '@/lib/constants';
+import {
+  clearAuthCookies,
+  formatFullName,
+  normalizeRole,
+  setAuthCookies,
+  splitFullName,
+} from '@/lib/session';
+import { formatError, getSafeCallbackUrl } from '@/lib/utils';
+import {
+  paymentMethodSchema,
+  shippingAddressSchema,
   signInFormSchema,
   signUpFormSchema,
-  shippingAddressSchema,
-  paymentMethodSchema,
   updateProfileSchema,
   updateUserSchema,
 } from '@/lib/validator';
-import { isRedirectError } from 'next/dist/client/components/redirect-error';
-import { hashSync } from 'bcrypt-ts-edge';
-import { prisma } from '@/db/prisma';
 import { ShippingAddress } from '@/types';
-import { formatError } from '@/lib/utils';
-import { z } from 'zod';
-import { PAGE_SIZE } from '@/lib/constants';
-import { revalidatePath } from 'next/cache';
 
-// ─────────────────────────────────────────────
-// Update user's payment method
-// ─────────────────────────────────────────────
+// Update user's preferred payment method (stored in HttpOnly cookie until order placement)
 export async function updateUserPaymentMethod(
   data: z.infer<typeof paymentMethodSchema>
 ) {
   try {
-    const currentUser = await requireCurrentUser();
-
+    await requireAuth();
     const paymentMethod = paymentMethodSchema.parse(data);
-
-    await prisma.user.update({
-      where: { id: currentUser.id },
-      data: { paymentMethod: paymentMethod.type },
+    const cookieStore = await cookies();
+    cookieStore.set(PAYMENT_METHOD_COOKIE, paymentMethod.type, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      path: '/',
+      maxAge: 60 * 60 * 24 * 30,
     });
 
     return {
@@ -44,20 +58,24 @@ export async function updateUserPaymentMethod(
   }
 }
 
-// Update User Profile
+// Update User Profile via Spring Boot REST API
 export async function updateProfile(user: { name: string; email: string }) {
   try {
-    const currentUser = await requireCurrentUser();
+    await requireAuth();
     const parsedUser = updateProfileSchema.parse(user);
+    const { firstName, lastName } = splitFullName(parsedUser.name);
 
-    await prisma.user.update({
-      where: {
-        id: currentUser.id,
-      },
-      data: {
-        name: parsedUser.name,
+    await backendFetch<BackendUserResponse>('/api/users/me', {
+      method: 'PUT',
+      auth: true,
+      body: {
+        firstName,
+        lastName,
+        phone: null,
       },
     });
+
+    revalidatePath('/user/profile');
 
     return {
       success: true,
@@ -68,19 +86,27 @@ export async function updateProfile(user: { name: string; email: string }) {
   }
 }
 
-// ─────────────────────────────────────────────
-// Update user address
-// ─────────────────────────────────────────────
+// Save shipping address via Spring Boot REST API
 export async function updateUserAddress(data: ShippingAddress) {
   try {
-    const currentUser = await requireCurrentUser();
-
+    await requireAuth();
     const address = shippingAddressSchema.parse(data);
 
-    await prisma.user.update({
-      where: { id: currentUser.id },
-      data: { address },
+    await backendFetch<BackendAddressResponse>('/api/users/me/addresses', {
+      method: 'POST',
+      auth: true,
+      body: {
+        fullName: address.fullName,
+        street: address.streetAddress,
+        city: address.city,
+        postalCode: address.postalCode,
+        country: address.country,
+        isDefault: true,
+      },
     });
+
+    revalidatePath('/shipping-address');
+    revalidatePath('/place-order');
 
     return {
       success: true,
@@ -91,15 +117,15 @@ export async function updateUserAddress(data: ShippingAddress) {
   }
 }
 
-// ─────────────────────────────────────────────
-// Get user by ID
-// ─────────────────────────────────────────────
-export async function getUserById(userId: string) {
-  const user = await prisma.user.findFirst({
-    where: { id: userId },
-  });
-  if (!user) throw new Error('User not found');
-  return user;
+// Get current authenticated user checkout state
+export async function getCurrentUserCheckoutState() {
+  return requireCurrentUser();
+}
+
+// Compatibility helper returning the current authenticated user state
+export async function getUserById(_unusedUserId?: string) {
+  void _unusedUserId;
+  return requireCurrentUser();
 }
 
 // Get all users (Admin)
@@ -111,55 +137,79 @@ export async function getAllUsers({
   page?: number;
 }) {
   await requireAdmin();
-  const data = await prisma.user.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: limit,
-    skip: (page - 1) * limit,
+  const users = await backendFetch<BackendUserResponse[]>('/api/admin/users', {
+    auth: true,
+    cache: 'no-store',
   });
 
-  const dataCount = await prisma.user.count();
+  const mapped = users.map((u) => ({
+    id: String(u.id),
+    name: formatFullName(u.firstName, u.lastName, u.email),
+    email: u.email,
+    role: normalizeRole(u.role),
+    active: u.active,
+    createdAt: new Date(u.createdAt),
+  }));
 
+  const currentPage = Math.max(1, page);
+  const start = (currentPage - 1) * limit;
   return {
-    data,
-    totalPages: Math.ceil(dataCount / limit),
+    data: mapped.slice(start, start + limit),
+    totalPages: Math.max(1, Math.ceil(mapped.length / limit)),
   };
 }
 
-// Delete user (Admin)
+// Deactivate user (Admin — audit-preserving soft deactivation)
 export async function deleteUser(id: string) {
   try {
     await requireAdmin();
-    const userExists = await prisma.user.findFirst({
-      where: { id },
-    });
+    const users = await backendFetch<BackendUserResponse[]>(
+      '/api/admin/users',
+      { auth: true, cache: 'no-store' }
+    );
+    const target = users.find((u) => String(u.id) === id);
+    if (!target) throw new Error('User not found');
 
-    if (!userExists) throw new Error('User not found');
-
-    await prisma.user.delete({ where: { id } });
+    await backendFetch<BackendUserResponse>(
+      `/api/admin/users/${encodeURIComponent(id)}/role`,
+      {
+        method: 'PATCH',
+        auth: true,
+        body: {
+          role: target.role.toUpperCase() === 'ADMIN' ? 'ADMIN' : 'CUSTOMER',
+          active: false,
+        },
+      }
+    );
 
     revalidatePath('/admin/users');
 
     return {
       success: true,
-      message: 'User deleted successfully',
+      message: 'User deactivated successfully',
     };
   } catch (error) {
     return { success: false, message: formatError(error) };
   }
 }
 
-// Update user (Admin)
+// Update user role (Admin)
 export async function updateUser(user: z.infer<typeof updateUserSchema>) {
   try {
     await requireAdmin();
     const parsedUser = updateUserSchema.parse(user);
-    await prisma.user.update({
-      where: { id: parsedUser.id },
-      data: {
-        name: parsedUser.name,
-        role: parsedUser.role,
-      },
-    });
+
+    await backendFetch<BackendUserResponse>(
+      `/api/admin/users/${encodeURIComponent(parsedUser.id)}/role`,
+      {
+        method: 'PATCH',
+        auth: true,
+        body: {
+          role: parsedUser.role.toLowerCase() === 'admin' ? 'ADMIN' : 'CUSTOMER',
+          active: true,
+        },
+      }
+    );
 
     revalidatePath('/admin/users');
 
@@ -172,82 +222,94 @@ export async function updateUser(user: z.infer<typeof updateUserSchema>) {
   }
 }
 
-// ─────────────────────────────────────────────
-// Sign In with email + password credentials
-// ─────────────────────────────────────────────
+// Sign In with email + password credentials via Spring Boot JWT Auth
 export async function signInWithCredentials(
   prevState: unknown,
   formData: FormData
 ) {
+  void prevState;
   try {
-    // 1. Lấy dữ liệu từ form
-    const user = signInFormSchema.parse({
+    const credentials = signInFormSchema.parse({
       email: formData.get('email'),
       password: formData.get('password'),
     });
 
-    // 2. Gọi NextAuth signIn → so sánh password bằng bcrypt trong auth.ts
-    await signIn('credentials', user);
+    const authResponse = await backendFetch<BackendAuthResponse>(
+      '/api/auth/login',
+      {
+        method: 'POST',
+        body: credentials,
+        cache: 'no-store',
+      }
+    );
 
-    return { success: true, message: 'Signed in successfully' };
+    await setAuthCookies(authResponse);
+    redirect(getSafeCallbackUrl(formData.get('callbackUrl')?.toString()));
   } catch (error) {
-    // next/navigation redirect ném lỗi đặc biệt — phải re-throw
     if (isRedirectError(error)) throw error;
 
     return {
       success: false,
-      message: 'Invalid email or password',
+      message: formatError(error) || 'Invalid email or password',
     };
   }
 }
 
-// ─────────────────────────────────────────────
-// Sign Out
-// ─────────────────────────────────────────────
+// Sign Out via Spring Boot session revocation + clear HttpOnly cookies
 export async function signOutUser() {
-  await signOut();
+  try {
+    const cookieStore = await cookies();
+    const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE)?.value;
+    await backendFetch('/api/auth/logout', {
+      method: 'POST',
+      auth: true,
+      body: refreshToken ? { refreshToken } : {},
+    });
+  } catch {
+    // Best-effort backend session revoke; always clear local auth cookies
+  } finally {
+    await clearAuthCookies();
+  }
+  redirect('/');
 }
 
-// ─────────────────────────────────────────────
-// Sign Up (tạo tài khoản mới)
-// ─────────────────────────────────────────────
+// Sign Up via Spring Boot JWT Auth
 export async function signUp(prevState: unknown, formData: FormData) {
+  void prevState;
   try {
-    // 1. Validate bằng Zod (bao gồm refine kiểm tra password === confirmPassword)
-    const user = signUpFormSchema.parse({
+    const parsed = signUpFormSchema.parse({
       name: formData.get('name'),
       email: formData.get('email'),
       password: formData.get('password'),
       confirmPassword: formData.get('confirmPassword'),
     });
 
-    // 2. Hash password trước khi lưu DB — KHÔNG lưu plain text
-    //    hashSync(password, 10): số 10 là "cost factor" — càng cao càng khó brute-force
-    const hashedPassword = hashSync(user.password, 10);
+    const { firstName, lastName } = splitFullName(parsed.name);
 
-    // 3. Lưu user mới vào DB
-    await prisma.user.create({
-      data: {
-        name: user.name,
-        email: user.email,
-        password: hashedPassword,
-      },
-    });
+    const authResponse = await backendFetch<BackendAuthResponse>(
+      '/api/auth/register',
+      {
+        method: 'POST',
+        body: {
+          email: parsed.email,
+          password: parsed.password,
+          firstName,
+          lastName,
+        },
+        cache: 'no-store',
+      }
+    );
 
-    // 4. Tự động đăng nhập sau khi tạo xong
-    await signIn('credentials', {
-      email: user.email,
-      password: user.password,
-    });
-
-    return { success: true, message: 'User created successfully' };
+    await setAuthCookies(authResponse);
+    redirect(getSafeCallbackUrl(formData.get('callbackUrl')?.toString()));
   } catch (error) {
     if (isRedirectError(error)) throw error;
 
     return {
       success: false,
-      message: 'Failed to create account. Email may already be in use.',
+      message:
+        formatError(error) ||
+        'Failed to create account. Email may already be in use.',
     };
   }
 }
-

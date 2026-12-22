@@ -1,15 +1,14 @@
-# Stage 1: Install dependencies & generate Prisma Client
+# Stage 1: Install dependencies
 FROM node:22-alpine AS deps
-RUN apk add --no-cache libc6-compat openssl
+RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-COPY prisma ./prisma
 RUN npm ci
 
 # Stage 2: Build Next.js standalone bundle
 FROM node:22-alpine AS builder
-RUN apk add --no-cache libc6-compat openssl
+RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -17,12 +16,12 @@ ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN npx prisma generate && npm run build
+RUN npm run build
 
-# Stage 3: Minimal Non-Root Runtime
+# Stage 3: Minimal Non-Root Runtime (no Prisma, no DB drivers)
 FROM node:22-alpine AS runner
-RUN apk upgrade --no-cache \
-    && apk add --no-cache openssl \
+RUN apk update \
+    && apk upgrade --no-cache --available \
     && rm -rf /usr/local/lib/node_modules/npm \
               /usr/local/lib/node_modules/corepack \
               /usr/local/bin/npm \
@@ -46,7 +45,6 @@ RUN addgroup -S -g 1001 nodejs \
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.prisma ./node_modules/.prisma
 
 USER nextjs
 
@@ -56,4 +54,3 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/api/health || exit 1
 
 CMD ["node", "server.js"]
-

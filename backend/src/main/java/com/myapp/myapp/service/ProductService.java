@@ -54,6 +54,21 @@ public class ProductService {
             String sortKey,
             int page,
             int size) {
+        return getProducts(keyword, categorySlug, productType, minPrice, maxPrice, null, featured, sortKey, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<ProductResponse> getProducts(
+            String keyword,
+            String categorySlug,
+            ProductType productType,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            BigDecimal minRating,
+            Boolean featured,
+            String sortKey,
+            int page,
+            int size) {
         if (minPrice != null && maxPrice != null && minPrice.compareTo(maxPrice) > 0) {
             throw new BadRequestException("minPrice không được lớn hơn maxPrice");
         }
@@ -73,9 +88,10 @@ public class ProductService {
                         cb.like(cb.lower(root.get("description")), pattern)));
             }
             if (StringUtils.hasText(categorySlug)) {
-                predicates.add(cb.equal(
-                        cb.lower(root.get("category").get("slug")),
-                        categorySlug.trim().toLowerCase(Locale.ROOT)));
+                String normalizedCategory = categorySlug.trim().toLowerCase(Locale.ROOT);
+                predicates.add(cb.or(
+                        cb.equal(cb.lower(root.get("category").get("slug")), normalizedCategory),
+                        cb.equal(cb.lower(root.get("category").get("name")), normalizedCategory)));
             }
             if (productType != null) {
                 predicates.add(cb.equal(root.get("productType"), productType));
@@ -86,6 +102,9 @@ public class ProductService {
             if (maxPrice != null) {
                 predicates.add(cb.lessThanOrEqualTo(root.get("price"), maxPrice));
             }
+            if (minRating != null) {
+                predicates.add(cb.greaterThanOrEqualTo(root.get("rating"), minRating));
+            }
             if (featured != null) {
                 predicates.add(cb.equal(root.get("featured"), featured));
             }
@@ -94,6 +113,11 @@ public class ProductService {
 
         Page<ProductResponse> mapped = productRepository.findAll(spec, pageable).map(productMapper::toResponse);
         return PageResponse.from(mapped);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductResponse getProductById(Long id) {
+        return productMapper.toResponse(findProductOrThrow(id));
     }
 
     @Transactional(readOnly = true)

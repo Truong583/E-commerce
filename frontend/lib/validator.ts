@@ -52,6 +52,7 @@ export const updateProductSchema = insertProductSchema.extend({
 
 // Cart Schemas
 export const cartItemSchema = z.object({
+  itemId: z.string().optional(),
   productId: z.string().min(1, 'Product is required'),
   name: z.string().min(1, 'Name is required'),
   slug: z.string().min(1, 'Slug is required'),
@@ -66,7 +67,7 @@ export const insertCartSchema = z.object({
   totalPrice: currency,
   shippingPrice: currency,
   taxPrice: currency,
-  sessionCartId: z.string().min(1, 'Session cart id is required'),
+  sessionCartId: z.string().optional(),
   userId: z.string().optional().nullable(),
 });
 
@@ -132,18 +133,5 @@ export const updateProfileSchema = z.object({
 export const updateUserSchema = updateProfileSchema.extend({
   id: z.string().min(1, 'Id is required'),
   role: z.string().min(1, 'Role is required'),
-});
-
-// Insert Review Schema
-export const insertReviewSchema = z.object({
-  title: z.string().min(3, 'Title must be at least 3 characters'),
-  description: z.string().min(3, 'Description must be at least 3 characters'),
-  productId: z.string().min(1, 'Product is required'),
-  userId: z.string().min(1, 'User is required'),
-  rating: z.coerce
-    .number()
-    .int()
-    .min(1, 'Rating must be at least 1')
-    .max(5, 'Rating must be at most 5'),
 });
 

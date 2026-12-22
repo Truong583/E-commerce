@@ -1,9 +1,8 @@
-import { auth } from '@/auth';
-import { getMyCart } from '@/lib/actions/cart.actions';
-import { getUserById } from '@/lib/actions/user.actions';
 import { Metadata } from 'next';
 import { redirect } from 'next/navigation';
-import { ShippingAddress } from '@/types';
+import { getMyCart } from '@/lib/actions/cart.actions';
+import { requireCurrentUser } from '@/lib/auth-guard';
+import { getSession } from '@/lib/session';
 import ShippingAddressForm from './shipping-address-form';
 
 export const metadata: Metadata = {
@@ -16,21 +15,18 @@ const ShippingAddressPage = async () => {
   // Không có sản phẩm trong giỏ thì không được vào trang thanh toán
   if (!cart || cart.items.length === 0) redirect('/cart');
 
-  const session = await auth();
-  const userId = session?.user?.id;
-
-  if (!userId) {
+  const session = await getSession();
+  if (!session?.user?.id) {
     redirect('/sign-in?callbackUrl=/shipping-address');
   }
 
-  const user = await getUserById(userId);
+  const user = await requireCurrentUser();
 
   return (
     <>
-      <ShippingAddressForm address={user.address as ShippingAddress | null} />
+      <ShippingAddressForm address={user.address} />
     </>
   );
 };
 
 export default ShippingAddressPage;
-

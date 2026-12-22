@@ -5,12 +5,12 @@ set -euo pipefail
 # Prostore Cloud Database Migration Script (Neon Serverless PostgreSQL)
 # Strictly separate from VPS scripts/deploy.sh.
 # Usage:
-#   NEON_BACKEND_DATABASE_URL="postgresql://...neon.tech/prostore_be?sslmode=require" ./scripts/migrate-cloud.sh
+#   NEON_BACKEND_DATABASE_URL="postgresql://...neon.tech/prostore?sslmode=require" ./scripts/migrate-cloud.sh
 # Optional initial staging seed:
 #   RUN_SEED=true NEON_BACKEND_DATABASE_URL="..." ./scripts/migrate-cloud.sh
 # ==============================================================================
 
-: "${NEON_BACKEND_DATABASE_URL:?NEON_BACKEND_DATABASE_URL is required (use direct non-pooler Neon URL for prostore_be)}"
+: "${NEON_BACKEND_DATABASE_URL:?NEON_BACKEND_DATABASE_URL is required (use direct non-pooler Neon URL for prostore)}"
 
 if ! command -v psql >/dev/null 2>&1; then
   echo "[migrate-cloud] ERROR: 'psql' client not found. Install postgresql-client or run SQL via Neon SQL Editor." >&2

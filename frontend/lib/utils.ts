@@ -28,6 +28,9 @@ export function formUrlQuery({
   return `?${currentParams.toString()}`;
 }
 export function formatId(id: string) {
+  if (id.length <= 8) {
+    return `#${id}`;
+  }
   return `..${id.substring(id.length - 6)}`;
 }
 
@@ -88,10 +91,21 @@ export function getSafeCallbackUrl(url?: string | null): string {
   return url;
 }
 
-// Format errors (compatible with Zod v4 & masks internal DB details)
+// Format errors (compatible with Zod v4 & Spring Boot ApiErrorResponse)
 export function formatError(error: unknown): string {
   if (typeof error === 'object' && error !== null && 'name' in error) {
     const errName = String((error as { name: unknown }).name);
+
+    if (errName === 'BackendApiError') {
+      const apiErr = error as {
+        message?: string;
+        fieldErrors?: Record<string, string> | null;
+      };
+      if (apiErr.fieldErrors && Object.keys(apiErr.fieldErrors).length > 0) {
+        return Object.values(apiErr.fieldErrors).join('. ');
+      }
+      return apiErr.message || 'An unexpected server error occurred';
+    }
 
     if (errName === 'ZodError') {
       if ('issues' in error && Array.isArray((error as { issues: unknown }).issues)) {
@@ -110,22 +124,6 @@ export function formatError(error: unknown): string {
           .map((field) => errorsObj[field].message)
           .join('. ');
       }
-    }
-
-    if (
-      errName === 'PrismaClientKnownRequestError' &&
-      'code' in error &&
-      (error as { code: unknown }).code === 'P2002'
-    ) {
-      const prismaError = error as { meta?: { target?: string[] } };
-      const field = prismaError.meta?.target
-        ? prismaError.meta.target[0]
-        : 'Field';
-      return `${field.charAt(0).toUpperCase() + field.slice(1)} already exists`;
-    }
-
-    if (errName.startsWith('PrismaClient')) {
-      return 'An unexpected database error occurred';
     }
   }
 

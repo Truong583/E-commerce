@@ -1,112 +1,69 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
-import { auth } from '@/auth';
-import { convertToPlainObject, formatError, round2 } from '@/lib/utils';
-import { cartItemSchema, insertCartSchema } from '@/lib/validator';
-import { prisma } from '@/db/prisma';
-import { CartItem } from '@/types';
-import { Prisma } from '@prisma/client';
-import { z } from 'zod';
+import {
+  backendFetch,
+  type BackendCartResponse,
+} from '@/lib/backend-api';
+import { getSession } from '@/lib/session';
+import { formatError } from '@/lib/utils';
+import { cartItemSchema } from '@/lib/validator';
+import { Cart, CartItem } from '@/types';
 
-// Calculate cart price based on items
-const calcPrice = (items: z.infer<typeof cartItemSchema>[]) => {
-  const itemsPrice = round2(
-      items.reduce((acc, item) => acc + Number(item.price) * item.qty, 0)
-    ),
-    shippingPrice = round2(itemsPrice > 100 ? 0 : 10),
-    taxPrice = round2(0.15 * itemsPrice),
-    totalPrice = round2(itemsPrice + shippingPrice + taxPrice);
-
+function mapBackendCart(cart: BackendCartResponse): Cart {
   return {
-    itemsPrice: itemsPrice.toFixed(2),
-    shippingPrice: shippingPrice.toFixed(2),
-    taxPrice: taxPrice.toFixed(2),
-    totalPrice: totalPrice.toFixed(2),
+    items: (cart.items ?? []).map((item) => ({
+      itemId: String(item.itemId),
+      productId: String(item.productId),
+      name: item.productName,
+      slug: item.productSlug,
+      qty: item.quantity,
+      image: item.imageUrl,
+      price: Number(item.unitPrice).toFixed(2),
+    })),
+    itemsPrice: Number(cart.itemsPrice ?? 0).toFixed(2),
+    shippingPrice: Number(cart.shippingPrice ?? 0).toFixed(2),
+    taxPrice: Number(cart.taxPrice ?? 0).toFixed(2),
+    totalPrice: Number(cart.totalPrice ?? 0).toFixed(2),
   };
-};
+}
 
-// Add item to cart in database
+// Add item to cart via Spring Boot REST API
 export async function addItemToCart(data: CartItem) {
   try {
-    // Check for session cart cookie
-    const sessionCartId = (await cookies()).get('sessionCartId')?.value;
-    if (!sessionCartId) throw new Error('Cart Session not found');
-
-    // Get session and user ID
-    const session = await auth();
-    const userId = session?.user?.id;
-
-    // Get cart
-    const cart = await getMyCart();
-
-    // Parse and validate submitted item
-    const item = cartItemSchema.parse(data);
-
-    // Find product in database
-    const product = await prisma.product.findFirst({
-      where: { id: item.productId },
-    });
-    if (!product) throw new Error('Product not found');
-
-    if (!cart) {
-      // Create new cart
-      const newCart = insertCartSchema.parse({
-        userId: userId,
-        items: [item],
-        sessionCartId: sessionCartId,
-        ...calcPrice([item]),
-      });
-
-      await prisma.cart.create({
-        data: newCart,
-      });
-
-      revalidatePath(`/product/${product.slug}`);
-
+    const session = await getSession();
+    if (!session?.user?.id) {
       return {
-        success: true,
-        message: `${product.name} added to cart`,
-      };
-    } else {
-      // Check if item already exists in cart
-      const existItem = (cart.items as CartItem[]).find(
-        (x) => x.productId === item.productId
-      );
-
-      if (existItem) {
-        // Check stock
-        if (product.stock < existItem.qty + 1) {
-          throw new Error('Not enough stock');
-        }
-
-        // Increase quantity
-        existItem.qty += 1;
-      } else {
-        // If item does not exist in cart
-        if (product.stock < 1) throw new Error('Not enough stock');
-        cart.items.push(item);
-      }
-
-      // Save to database
-      await prisma.cart.update({
-        where: { id: cart.id },
-        data: {
-          items: cart.items as Prisma.CartUpdateitemsInput[],
-          ...calcPrice(cart.items as CartItem[]),
-        },
-      });
-
-      revalidatePath(`/product/${product.slug}`);
-
-      return {
-        success: true,
-        message: `${product.name} ${
-          existItem ? 'updated in' : 'added to'
-        } cart`,
+        success: false,
+        message: 'Please sign in as a customer to add items to your cart',
       };
     }
+
+    const item = cartItemSchema.parse(data);
+    const numericProductId = Number(item.productId);
+    if (!Number.isInteger(numericProductId) || numericProductId <= 0) {
+      return {
+        success: false,
+        message: 'Product is not available for direct checkout right now',
+      };
+    }
+
+    await backendFetch<BackendCartResponse>('/api/carts/me/items', {
+      method: 'POST',
+      auth: true,
+      body: {
+        productId: numericProductId,
+        quantity: 1,
+      },
+    });
+
+    revalidatePath('/cart');
+    revalidatePath(`/product/${item.slug}`);
+
+    return {
+      success: true,
+      message: `${item.name} added to cart`,
+    };
   } catch (error) {
     return {
       success: false,
@@ -115,77 +72,72 @@ export async function addItemToCart(data: CartItem) {
   }
 }
 
-// Get user cart from database
-export async function getMyCart() {
+// Get current authenticated customer cart from Spring Boot REST API
+export async function getMyCart(): Promise<Cart | undefined> {
   try {
-    const sessionCartId = (await cookies()).get('sessionCartId')?.value;
-    if (!sessionCartId) return undefined;
+    const session = await getSession();
+    if (!session?.user?.id) return undefined;
 
-    const session = await auth();
-    const userId = session?.user?.id;
-
-    const cart = await prisma.cart.findFirst({
-      where: userId ? { userId: userId } : { sessionCartId: sessionCartId },
+    const cart = await backendFetch<BackendCartResponse>('/api/carts/me', {
+      auth: true,
+      cache: 'no-store',
     });
 
-    if (!cart) return undefined;
+    if (!cart || !Array.isArray(cart.items) || cart.items.length === 0) {
+      return undefined;
+    }
 
-    return convertToPlainObject({
-      ...cart,
-      items: cart.items as CartItem[],
-      itemsPrice: cart.itemsPrice.toString(),
-      totalPrice: cart.totalPrice.toString(),
-      shippingPrice: cart.shippingPrice.toString(),
-      taxPrice: cart.taxPrice.toString(),
-    });
+    return mapBackendCart(cart);
   } catch {
     return undefined;
   }
 }
 
-// Remove item from cart in database
+// Remove (or decrement) item from cart via Spring Boot REST API
 export async function removeItemFromCart(productId: string) {
   try {
-    const sessionCartId = (await cookies()).get('sessionCartId')?.value;
-    if (!sessionCartId) throw new Error('Cart Session not found');
+    const session = await getSession();
+    if (!session?.user?.id) {
+      throw new Error('Please sign in to manage your cart');
+    }
 
-    const product = await prisma.product.findFirst({
-      where: { id: productId },
+    const cart = await backendFetch<BackendCartResponse>('/api/carts/me', {
+      auth: true,
+      cache: 'no-store',
     });
-    if (!product) throw new Error('Product not found');
 
-    const cart = await getMyCart();
-    if (!cart) throw new Error('Cart not found');
-
-    const exist = (cart.items as CartItem[]).find(
-      (x) => x.productId === productId
+    const exist = (cart.items ?? []).find(
+      (x) => String(x.productId) === productId
     );
     if (!exist) throw new Error('Item not found');
 
-    if (exist.qty === 1) {
-      cart.items = (cart.items as CartItem[]).filter(
-        (x) => x.productId !== exist.productId
+    if (exist.quantity <= 1) {
+      await backendFetch<BackendCartResponse>(
+        `/api/carts/me/items/${exist.itemId}`,
+        {
+          method: 'DELETE',
+          auth: true,
+        }
       );
     } else {
-      exist.qty -= 1;
+      await backendFetch<BackendCartResponse>(
+        `/api/carts/me/items/${exist.itemId}`,
+        {
+          method: 'PATCH',
+          auth: true,
+          body: { quantity: exist.quantity - 1 },
+        }
+      );
     }
 
-    await prisma.cart.update({
-      where: { id: cart.id },
-      data: {
-        items: cart.items as Prisma.CartUpdateitemsInput[],
-        ...calcPrice(cart.items as CartItem[]),
-      },
-    });
-
-    revalidatePath(`/product/${product.slug}`);
+    revalidatePath('/cart');
+    revalidatePath(`/product/${exist.productSlug}`);
 
     return {
       success: true,
-      message: `${product.name} was removed from cart`,
+      message: `${exist.productName} was removed from cart`,
     };
   } catch (error) {
     return { success: false, message: formatError(error) };
   }
 }
-

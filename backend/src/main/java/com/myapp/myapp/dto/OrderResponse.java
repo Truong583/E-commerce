@@ -22,6 +22,9 @@ public record OrderResponse(
         boolean isDelivered,
         Instant deliveredAt,
         Instant createdAt,
-        List<OrderItemResponse> items
+        List<OrderItemResponse> items,
+        String customerName,
+        String customerEmail,
+        AddressResponse shippingAddress
 ) {
 }
