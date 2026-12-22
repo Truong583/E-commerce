@@ -38,22 +38,21 @@ D:\Du_An_Thuong_Mai_Dien_Tu\
 
 ---
 
-## 3. Lưu ý Kiến trúc & Điểm Cần Cẩn Trọng (Rất Quan Trọng)
+## 3. Lưu ý Kiến trúc (Single Source of Truth)
 
-Hiện tại **Frontend** và **Backend** đang tồn tại song song với **hai mô hình dữ liệu khác nhau** trên cùng database PostgreSQL (`pdt` ở `localhost:5432`):
+Dự án áp dụng kiến trúc **BFF (Backend-for-Frontend)** chuẩn doanh nghiệp trên **1 database PostgreSQL duy nhất (`prostore`)**:
 
-1. **Frontend (`frontend/`) hiện đang kết nối DB trực tiếp qua Prisma:**
-   - Dùng `prisma/schema.prisma` và `db/prisma.ts` (extended client có kiểu chặt) với khóa chính **UUID** (`@db.Uuid`), tên model PascalCase (`Product`, `User`, `Order`, `OrderItem`, `Review`, `Cart`, `Account`, `Session`, `VerificationToken`).
-   - Toàn bộ nghiệp vụ nằm trong Next.js Server Actions (`lib/actions/*.actions.ts`), xác thực bằng NextAuth v5 (`auth.ts`, `types/next-auth.d.ts`, `bcrypt-ts-edge`, JWT strategy) và phân quyền tập trung qua `lib/auth-guard.ts` (`requireAuth`, `requireCurrentUser`, `requireAdmin`).
-   - Middleware (`middleware.ts`) quản lý cookie `sessionCartId` (`httpOnly`, `sameSite: lax`, `secure` trên prod) và bảo vệ route (`/shipping-address`, `/payment-method`, `/place-order`, `/profile`, `/user`, `/order`, `/admin`).
-2. **Backend (`backend/`) là Spring Boot REST API độc lập (đã chuẩn hóa theo `V1__init_schema.sql`):**
-   - Dùng Spring Data JPA với khóa chính **`Long` (`BIGSERIAL`)**, khớp schema SQL `V1..V4` (`roles`, `users`, `user_sessions`, `audit_logs`, `addresses`, `categories`, `products`, `carts`, `cart_items`, `orders`, `order_items`, `payment_events`).
-   - Đã hoàn thiện đầy đủ: JWT Auth (`/api/auth/{register,login,refresh,logout}` + SHA-256 refresh session rotation + `HttpOnly; SameSite=Lax` cookie), `AuthRateLimiter` (`429`), `@PreAuthorize` RBAC (`CUSTOMER`/`ADMIN`), Anti-IDOR `OwnershipGuard`, Catalog/Cart/Order/Webhook HMAC-SHA256 Idempotent (`FOR UPDATE` + atomic stock + `OrderStateMachine`), 3 báo cáo SQL Aggregation + CSV RFC-4180 (`/api/admin/reports/*`), Upload ảnh kiểm tra magic bytes (`/api/admin/uploads/images`, `/api/uploads/{fileName}`), `AuditLogService` (`REQUIRES_NEW` cho `LOGIN_FAILED`/`LOGIN_RATE_LIMITED`), Security Headers (`CSP`, `Permissions-Policy`, `X-Frame-Options`, `Referrer-Policy`), và bộ **28 integration tests**.
-   - Đã có `application-prod.yaml` (`ddl-auto: validate`, chỉ expose `/actuator/health`, tắt `shutdown`, `APP_UPLOAD_DIR=/tmp/uploads`), `@Valid` Bean Validation, `GlobalExceptionHandler` (`ApiErrorResponse` chuẩn hóa 400/401/403/404/409/413/422/429/500 không lộ stacktrace).
+1. **Backend (`backend/`) là chủ sở hữu DUY NHẤT của Database:**
+   - Spring Boot REST API dùng Spring Data JPA với khóa chính **`Long` (`BIGSERIAL`)**, khớp schema SQL `V1..V4` (`roles`, `users`, `user_sessions`, `audit_logs`, `addresses`, `categories`, `products`, `carts`, `cart_items`, `orders`, `order_items`, `payment_events`).
+   - Toàn bộ nghiệp vụ & bảo mật nằm ở Backend: JWT Auth (`/api/auth/{register,login,refresh,logout}` + SHA-256 refresh session rotation), `AuthRateLimiter` (`429`), `@PreAuthorize` RBAC (`CUSTOMER`/`ADMIN`), Anti-IDOR `OwnershipGuard`, Catalog/Cart/Order/Webhook HMAC-SHA256 Idempotent (`FOR UPDATE` + atomic stock + `OrderStateMachine`), 3 báo cáo SQL Aggregation + CSV RFC-4180 (`/api/admin/reports/*`), Upload ảnh kiểm tra magic bytes (`/api/admin/uploads/images`, `/api/uploads/{fileName}`), `AuditLogService`, và Security Headers.
+2. **Frontend (`frontend/`) KHÔNG kết nối Database trực tiếp (đã gỡ bỏ hoàn toàn Prisma & NextAuth):**
+   - Giao tiếp 100% qua Spring Boot REST API (`lib/backend-api.ts` + Server Actions `lib/actions/*.actions.ts`) sử dụng `HttpOnly; SameSite=Lax` cookies (`prostore_access_token`, `prostore_refresh_token`) và Edge Middleware (`middleware.ts`) tự động gia hạn token khi sắp hết hạn.
+   - Trong Docker Compose (`infra/compose/docker-compose*.yml`), container `frontend` **chỉ nằm trên `frontend-net`**, bị cô lập hoàn toàn khỏi `backend-net` chứa PostgreSQL (`5432`).
+   - Webhook Stripe (`app/api/webhooks/stripe/route.ts`) xác thực chữ ký Stripe rồi ký lại `HMAC-SHA256` (`X-Webhook-Signature`) chuyển tiếp sang Backend `/api/payments/webhook`.
 
 **Quy tắc cho Agent:**
-- Khi thao tác DB (`prisma db push`, `prisma migrate`, hoặc chạy Spring Boot `ddl-auto: update`), **luôn kiểm tra xem thay đổi có ảnh hưởng đến schema còn lại hay không**.
-- Khi được yêu cầu tích hợp Frontend gọi Backend API (hoặc đi qua Nginx `/api/*`), cần thống nhất rõ hợp đồng DTO/ID (`UUID` vs `Long`) và cơ chế Auth (NextAuth vs JWT Backend) trước khi sửa hàng loạt.
+- Mọi thay đổi schema DB bắt buộc đi qua SQL migration có version trong `database/migrations/V*.sql` (tuyệt đối không thêm lại Prisma/ORM vào `frontend/`).
+- Không gắn lại `backend-net` hoặc `DATABASE_URL` vào service `frontend` trong Docker Compose hay Vercel.
 
 ---
 

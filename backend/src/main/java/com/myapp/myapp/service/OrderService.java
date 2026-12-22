@@ -315,7 +315,7 @@ public class OrderService {
     }
 
     private Order findOrderOrThrow(Long orderId) {
-        return orderRepository.findById(orderId)
+        return orderRepository.findWithDetailsById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Đơn hàng không tồn tại"));
     }
 

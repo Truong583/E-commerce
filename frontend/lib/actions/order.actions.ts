@@ -1,30 +1,77 @@
 'use server';
 
-import { isRedirectError } from 'next/dist/client/components/redirect-error';
-import { convertToPlainObject, formatError } from '@/lib/utils';
-import { auth } from '@/auth';
-import { requireAdmin, requireAuth } from '@/lib/auth-guard';
-import { getMyCart } from './cart.actions';
-import { getUserById } from './user.actions';
-import { insertOrderSchema } from '@/lib/validator';
-import { prisma } from '@/db/prisma';
-import { CartItem, PaymentResult } from '@/types';
-import { paypal } from '@/lib/paypal';
 import { revalidatePath } from 'next/cache';
+import { isRedirectError } from 'next/dist/client/components/redirect-error';
+import {
+  BackendApiError,
+  backendFetch,
+  type BackendOrderResponse,
+  type BackendPageResponse,
+  type BackendProductResponse,
+  type BackendRevenueReportResponse,
+  type BackendUserResponse,
+} from '@/lib/backend-api';
+import { requireAdmin, requireAuth, requireCurrentUser } from '@/lib/auth-guard';
 import { PAGE_SIZE } from '@/lib/constants';
-import { Prisma } from '@prisma/client';
+import { formatError } from '@/lib/utils';
+import { Order, ShippingAddress } from '@/types';
+import { getMyCart } from './cart.actions';
 
-// Create Order (Sử dụng Transaction để đảm bảo tính toàn vẹn ACID)
+function mapBackendOrder(o: BackendOrderResponse): Order {
+  const shippingAddress: ShippingAddress = o.shippingAddress
+    ? {
+        fullName: o.shippingAddress.fullName,
+        streetAddress: o.shippingAddress.street,
+        city: o.shippingAddress.city,
+        postalCode: o.shippingAddress.postalCode,
+        country: o.shippingAddress.country,
+      }
+    : {
+        fullName: o.customerName ?? 'Customer',
+        streetAddress: 'N/A',
+        city: 'N/A',
+        postalCode: '00000',
+        country: 'N/A',
+      };
+
+  return {
+    id: String(o.id),
+    userId: '',
+    paymentMethod: o.paymentMethod,
+    itemsPrice: Number(o.itemsPrice).toFixed(2),
+    shippingPrice: Number(o.shippingPrice).toFixed(2),
+    taxPrice: Number(o.taxPrice).toFixed(2),
+    totalPrice: Number(o.totalPrice).toFixed(2),
+    isPaid: Boolean(o.isPaid),
+    paidAt: o.paidAt ? new Date(o.paidAt) : null,
+    isDelivered: Boolean(o.isDelivered),
+    deliveredAt: o.deliveredAt ? new Date(o.deliveredAt) : null,
+    createdAt: new Date(o.createdAt),
+    shippingAddress,
+    orderItems: (o.items ?? []).map((item) => ({
+      productId: String(item.productId),
+      slug: item.productSlug,
+      image: item.imageUrl,
+      name: item.productName,
+      price: Number(item.unitPrice).toFixed(2),
+      qty: item.quantity,
+    })),
+    user: {
+      name: o.customerName ?? 'Customer',
+      email: o.customerEmail ?? '',
+    },
+    paymentResult: null,
+  };
+}
+
+// Create Order via Spring Boot atomic @Transactional endpoint
 export async function createOrder() {
   try {
-    const session = await auth();
-    if (!session) throw new Error('User is not authenticated');
-
-    const cart = await getMyCart();
-    const userId = session?.user?.id;
-    if (!userId) throw new Error('User not found');
-
-    const user = await getUserById(userId);
+    await requireAuth();
+    const [cart, user] = await Promise.all([
+      getMyCart(),
+      requireCurrentUser(),
+    ]);
 
     if (!cart || cart.items.length === 0) {
       return {
@@ -34,7 +81,7 @@ export async function createOrder() {
       };
     }
 
-    if (!user.address) {
+    if (!user.addressId) {
       return {
         success: false,
         message: 'No shipping address',
@@ -50,152 +97,64 @@ export async function createOrder() {
       };
     }
 
-    // Chuẩn bị dữ liệu Order
-    const order = insertOrderSchema.parse({
-      userId: user.id,
-      shippingAddress: user.address,
-      paymentMethod: user.paymentMethod,
-      itemsPrice: cart.itemsPrice,
-      shippingPrice: cart.shippingPrice,
-      taxPrice: cart.taxPrice,
-      totalPrice: cart.totalPrice,
+    const created = await backendFetch<BackendOrderResponse>('/api/orders', {
+      method: 'POST',
+      auth: true,
+      body: {
+        shippingAddressId: Number(user.addressId),
+        paymentMethod: user.paymentMethod,
+      },
     });
 
-    // Transaction an toàn: tạo Order, tạo OrderItem, xóa Cart
-    const insertedOrderId = await prisma.$transaction(async (tx) => {
-      const insertedOrder = await tx.order.create({ data: order });
-
-      for (const item of cart.items as CartItem[]) {
-        await tx.orderItem.create({
-          data: {
-            ...item,
-            price: item.price,
-            orderId: insertedOrder.id,
-          },
-        });
-      }
-
-      await tx.cart.update({
-        where: { id: cart.id },
-        data: {
-          items: [],
-          totalPrice: 0,
-          taxPrice: 0,
-          shippingPrice: 0,
-          itemsPrice: 0,
-        },
-      });
-
-      return insertedOrder.id;
-    });
-
-    if (!insertedOrderId) throw new Error('Order not created');
+    revalidatePath('/cart');
+    revalidatePath('/user/orders');
 
     return {
       success: true,
       message: 'Order created successfully',
-      redirectTo: `/order/${insertedOrderId}`,
+      redirectTo: `/order/${created.id}`,
     };
   } catch (error) {
     if (isRedirectError(error)) throw error;
     return { success: false, message: formatError(error) };
   }
-};
-
-// Get order by ID (with ownership / admin check)
-export async function getOrderById(orderId: string) {
-  const session = await requireAuth();
-  const data = await prisma.order.findFirst({
-    where: {
-      id: orderId,
-    },
-    include: {
-      orderItems: true,
-      user: { select: { name: true, email: true } },
-    },
-  });
-
-  if (!data) return null;
-  if (data.userId !== session.user.id && session.user.role !== 'admin') {
-    return null;
-  }
-
-  return convertToPlainObject(data);
 }
 
-// Create a PayPal Order
-export async function createPayPalOrder(orderId: string) {
+// Get order by ID (Backend enforces OwnershipGuard anti-IDOR + Admin access)
+export async function getOrderById(orderId: string): Promise<Order | null> {
+  await requireAuth();
   try {
-    const order = await prisma.order.findFirst({
-      where: {
-        id: orderId,
-      },
-    });
-
-    if (order) {
-      const paypalOrder = await paypal.createOrder(Number(order.totalPrice));
-
-      await prisma.order.update({
-        where: { id: orderId },
-        data: {
-          paymentResult: {
-            id: paypalOrder.id,
-            email_address: '',
-            status: '',
-            pricePaid: '0',
-          },
-        },
-      });
-
-      return {
-        success: true,
-        message: 'Item order created successfully',
-        data: paypalOrder.id,
-      };
-    } else {
-      throw new Error('Order not found');
-    }
+    const order = await backendFetch<BackendOrderResponse>(
+      `/api/orders/${encodeURIComponent(orderId)}`,
+      { auth: true, cache: 'no-store' }
+    );
+    return mapBackendOrder(order);
   } catch (error) {
-    return { success: false, message: formatError(error) };
+    if (
+      error instanceof BackendApiError &&
+      (error.status === 403 || error.status === 404)
+    ) {
+      return null;
+    }
+    throw error;
   }
 }
 
-// Approve PayPal Order
-export async function approvePayPalOrder(
-  orderId: string,
-  data: { orderID: string }
-) {
+// Mark order as paid (owner or admin)
+export async function payOrder(orderId: string) {
   try {
-    const order = await prisma.order.findFirst({
-      where: { id: orderId },
-    });
-    if (!order) throw new Error('Order not found');
-
-    const captureData = await paypal.capturePayment(data.orderID);
-    if (
-      !captureData ||
-      captureData.id !== (order.paymentResult as PaymentResult)?.id ||
-      captureData.status !== 'COMPLETED'
-    ) {
-      throw new Error('Error in PayPal payment');
-    }
-
-    await updateOrderToPaid({
-      orderId,
-      paymentResult: {
-        id: captureData.id,
-        status: captureData.status,
-        email_address: captureData.payer.email_address,
-        pricePaid:
-          captureData.purchase_units[0]?.payments?.captures[0]?.amount?.value,
-      },
-    });
+    await requireAuth();
+    await backendFetch<BackendOrderResponse>(
+      `/api/orders/${encodeURIComponent(orderId)}/pay`,
+      { method: 'PUT', auth: true }
+    );
 
     revalidatePath(`/order/${orderId}`);
+    revalidatePath('/user/orders');
 
     return {
       success: true,
-      message: 'Your order has been successfully paid by PayPal',
+      message: 'Order marked as paid',
     };
   } catch (error) {
     return { success: false, message: formatError(error) };
@@ -207,40 +166,40 @@ type SalesDataType = {
   totalSales: number;
 }[];
 
-// Get sales data and order summary
+// Get sales data and order summary (Admin)
 export async function getOrderSummary() {
   await requireAdmin();
-  const [ordersCount, productsCount, usersCount, totalSales, salesDataRaw, latestOrders] =
-    await Promise.all([
-      prisma.order.count(),
-      prisma.product.count(),
-      prisma.user.count(),
-      prisma.order.aggregate({
-        _sum: { totalPrice: true },
-      }),
-      prisma.$queryRaw<
-        Array<{ month: string; totalSales: Prisma.Decimal }>
-      >`SELECT to_char("createdAt", 'MM/YY') as "month", sum("totalPrice") as "totalSales" FROM "Order" GROUP BY to_char("createdAt", 'MM/YY')`,
-      prisma.order.findMany({
-        orderBy: { createdAt: 'desc' },
-        include: {
-          user: { select: { name: true } },
-        },
-        take: 6,
-      }),
-    ]);
 
-  const salesData: SalesDataType = salesDataRaw.map((entry) => ({
-    month: entry.month,
-    totalSales: Number(entry.totalSales),
+  const [revenue, latestOrdersPage, productsPage, users] = await Promise.all([
+    backendFetch<BackendRevenueReportResponse>('/api/admin/reports/revenue', {
+      auth: true,
+      cache: 'no-store',
+    }),
+    backendFetch<BackendPageResponse<BackendOrderResponse>>(
+      '/api/admin/orders?page=0&size=6',
+      { auth: true, cache: 'no-store' }
+    ),
+    backendFetch<BackendPageResponse<BackendProductResponse>>(
+      '/api/products?page=0&size=1',
+      { cache: 'no-store' }
+    ),
+    backendFetch<BackendUserResponse[]>('/api/admin/users', {
+      auth: true,
+      cache: 'no-store',
+    }),
+  ]);
+
+  const salesData: SalesDataType = (revenue.dailyBreakdown ?? []).map((entry) => ({
+    month: entry.date,
+    totalSales: Number(entry.grossRevenue ?? 0),
   }));
 
   return {
-    ordersCount,
-    productsCount,
-    usersCount,
-    totalSales,
-    latestOrders,
+    ordersCount: revenue.totalOrders,
+    productsCount: productsPage.totalElements,
+    usersCount: users.length,
+    totalSales: { _sum: { totalPrice: revenue.grossRevenue ?? '0.00' } },
+    latestOrders: (latestOrdersPage.content ?? []).map(mapBackendOrder),
     salesData,
   };
 }
@@ -254,76 +213,38 @@ export async function getAllOrders({
   page: number;
 }) {
   await requireAdmin();
-  const data = await prisma.order.findMany({
-    orderBy: { createdAt: 'desc' },
-    take: limit,
-    skip: (page - 1) * limit,
-    include: { user: { select: { name: true } } },
-  });
-
-  const dataCount = await prisma.order.count();
+  const res = await backendFetch<BackendPageResponse<BackendOrderResponse>>(
+    `/api/admin/orders?page=${Math.max(0, page - 1)}&size=${limit}`,
+    { auth: true, cache: 'no-store' }
+  );
 
   return {
-    data,
-    totalPages: Math.ceil(dataCount / limit),
+    data: (res.content ?? []).map(mapBackendOrder),
+    totalPages: Math.max(1, res.totalPages),
   };
 }
 
-// Delete Order (Admin)
+// Cancel Order (Admin — audit-preserving cancel + atomic stock restore)
 export async function deleteOrder(id: string) {
   try {
     await requireAdmin();
-    await prisma.order.delete({ where: { id } });
+    await backendFetch<BackendOrderResponse>(
+      `/api/orders/${encodeURIComponent(id)}/cancel`,
+      { method: 'POST', auth: true }
+    );
 
     revalidatePath('/admin/orders');
 
     return {
       success: true,
-      message: 'Order deleted successfully',
+      message: 'Order cancelled and stock restored',
     };
   } catch (error) {
     return { success: false, message: formatError(error) };
   }
 }
 
-// Update Order to Paid in Database
-export async function updateOrderToPaid({
-  orderId,
-  paymentResult,
-}: {
-  orderId: string;
-  paymentResult?: PaymentResult;
-}) {
-  const order = await prisma.order.findFirst({
-    where: { id: orderId },
-    include: { orderItems: true },
-  });
-
-  if (!order) throw new Error('Order not found');
-  if (order.isPaid) throw new Error('Order is already paid');
-
-  await prisma.$transaction(async (tx) => {
-    // Update product quantities
-    for (const item of order.orderItems) {
-      await tx.product.update({
-        where: { id: item.productId },
-        data: { stock: { increment: -item.qty } },
-      });
-    }
-
-    // Set order to paid
-    await tx.order.update({
-      where: { id: orderId },
-      data: {
-        isPaid: true,
-        paidAt: new Date(),
-        paymentResult,
-      },
-    });
-  });
-}
-
-// Get User Orders
+// Get current customer's orders
 export async function getMyOrders({
   limit = PAGE_SIZE,
   page,
@@ -331,22 +252,18 @@ export async function getMyOrders({
   limit?: number;
   page: number;
 }) {
-  const session = await auth();
-  if (!session?.user?.id) throw new Error('User is not authenticated');
+  await requireAuth();
+  const allOrders = await backendFetch<BackendOrderResponse[]>(
+    '/api/orders/me',
+    { auth: true, cache: 'no-store' }
+  );
 
-  const data = await prisma.order.findMany({
-    where: { userId: session.user.id },
-    orderBy: { createdAt: 'desc' },
-    take: limit,
-    skip: (page - 1) * limit,
-  });
-
-  const dataCount = await prisma.order.count({
-    where: { userId: session.user.id },
-  });
+  const mapped = (allOrders ?? []).map(mapBackendOrder);
+  const currentPage = Math.max(1, page);
+  const start = (currentPage - 1) * limit;
 
   return {
-    data,
-    totalPages: Math.ceil(dataCount / limit),
+    data: mapped.slice(start, start + limit),
+    totalPages: Math.max(1, Math.ceil(mapped.length / limit)),
   };
 }

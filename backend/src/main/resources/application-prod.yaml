@@ -1,9 +1,18 @@
+server:
+  port: ${PORT:8080}
+
 spring:
   datasource:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME}
     password: ${SPRING_DATASOURCE_PASSWORD}
     driver-class-name: org.postgresql.Driver
+    # Primary Ubuntu VPS (24/7 PostgreSQL inside Docker backend-net)
+    hikari:
+      maximum-pool-size: ${SPRING_DB_POOL_MAX:10}
+      minimum-idle: ${SPRING_DB_POOL_MIN_IDLE:2}
+      max-lifetime: 1800000
+      connection-timeout: 30000
   jpa:
     hibernate:
       ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:validate}

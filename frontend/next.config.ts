@@ -43,6 +43,59 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async rewrites() {
+    const rawBackendUrl = process.env.BACKEND_API_URL?.trim();
+    if (!rawBackendUrl) {
+      return [];
+    }
+    const backendUrl = rawBackendUrl.replace(/\/+$/, '');
+    return {
+      beforeFiles: [],
+      afterFiles: [
+        {
+          source: '/api/products/:path*',
+          destination: `${backendUrl}/api/products/:path*`,
+        },
+        {
+          source: '/api/categories/:path*',
+          destination: `${backendUrl}/api/categories/:path*`,
+        },
+        {
+          source: '/api/carts/:path*',
+          destination: `${backendUrl}/api/carts/:path*`,
+        },
+        {
+          source: '/api/orders/:path*',
+          destination: `${backendUrl}/api/orders/:path*`,
+        },
+        {
+          source: '/api/addresses/:path*',
+          destination: `${backendUrl}/api/addresses/:path*`,
+        },
+        {
+          source: '/api/users/:path*',
+          destination: `${backendUrl}/api/users/:path*`,
+        },
+        {
+          source: '/api/admin/:path*',
+          destination: `${backendUrl}/api/admin/:path*`,
+        },
+        {
+          source: '/api/payments/:path*',
+          destination: `${backendUrl}/api/payments/:path*`,
+        },
+        {
+          source: '/api/uploads/:path*',
+          destination: `${backendUrl}/api/uploads/:path*`,
+        },
+        {
+          source: '/actuator/health',
+          destination: `${backendUrl}/actuator/health`,
+        },
+      ],
+      fallback: [],
+    };
+  },
 };
 
 export default nextConfig;

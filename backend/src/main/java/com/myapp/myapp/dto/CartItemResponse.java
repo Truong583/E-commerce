@@ -9,6 +9,7 @@ public class CartItemResponse {
     private Long itemId;
     private Long productId;
     private String productName;
+    private String productSlug;
     private String imageUrl;
     private int quantity;
     private BigDecimal unitPrice;

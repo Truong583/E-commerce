@@ -1,6 +1,6 @@
 import type { MetadataRoute } from 'next';
+import { getAllProducts } from '@/lib/actions/product.actions';
 import { SERVER_URL } from '@/lib/constants';
-import { prisma } from '@/db/prisma';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,16 +19,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const products = await prisma.product.findMany({
-      select: { slug: true, createdAt: true },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-    });
-
-    if (products.length > 0) {
+    const result = await getAllProducts({ page: 1, limit: 50 });
+    if (result.data.length > 0) {
       return [
         ...baseEntries,
-        ...products.map((product) => ({
+        ...result.data.map((product) => ({
           url: `${SERVER_URL}/product/${product.slug}`,
           lastModified: product.createdAt,
           changeFrequency: 'weekly' as const,
@@ -37,7 +32,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ];
     }
   } catch {
-    // Fallback to static sample catalog when DB is unavailable
+    // Fallback to static sample catalog when backend is unavailable
   }
 
   const sampleData = (await import('@/db/sample-data')).default;
@@ -50,4 +45,3 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
   ];
 }
-

@@ -28,12 +28,13 @@ public class ProductController {
             @RequestParam(required = false) ProductType productType,
             @RequestParam(required = false) BigDecimal minPrice,
             @RequestParam(required = false) BigDecimal maxPrice,
+            @RequestParam(required = false) BigDecimal minRating,
             @RequestParam(required = false) Boolean featured,
             @RequestParam(defaultValue = "newest") String sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(productService.getProducts(
-                keyword, category, productType, minPrice, maxPrice, featured, sort, page, size));
+                keyword, category, productType, minPrice, maxPrice, minRating, featured, sort, page, size));
     }
 
     @GetMapping("/{slug}")

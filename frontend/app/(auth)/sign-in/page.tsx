@@ -9,7 +9,7 @@ import { APP_NAME } from '@/lib/constants';
 import Image from 'next/image';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { auth } from '@/auth';
+import { getSession } from '@/lib/session';
 import { getSafeCallbackUrl } from '@/lib/utils';
 import CredentialsSignInForm from './credentials-sign-in-form';
 
@@ -21,7 +21,7 @@ export default async function SignInPage(props: {
   const { callbackUrl } = await props.searchParams;
 
   // Nếu đã đăng nhập rồi → redirect về callbackUrl hoặc trang chủ
-  const session = await auth();
+  const session = await getSession();
   if (session) redirect(getSafeCallbackUrl(callbackUrl));
 
   return (

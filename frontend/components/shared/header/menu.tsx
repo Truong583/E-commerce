@@ -11,13 +11,13 @@ import {
 import Link from 'next/link';
 import ModeToggle from './mode-toggle';
 import LocaleToggle from './locale-toggle';
-import { auth } from '@/auth';
+import { getSession } from '@/lib/session';
 import UserButton from './user-button';
 import { getServerI18n } from '@/lib/i18n-server';
 
 const Menu = async () => {
   const [session, { locale, dict }] = await Promise.all([
-    auth(),
+    getSession(),
     getServerI18n(),
   ]);
 

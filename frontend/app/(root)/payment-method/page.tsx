@@ -1,6 +1,7 @@
-import { auth } from '@/auth';
-import { getUserById } from '@/lib/actions/user.actions';
 import { Metadata } from 'next';
+import { redirect } from 'next/navigation';
+import { requireCurrentUser } from '@/lib/auth-guard';
+import { getSession } from '@/lib/session';
 import PaymentMethodForm from './payment-method-form';
 
 export const metadata: Metadata = {
@@ -8,12 +9,12 @@ export const metadata: Metadata = {
 };
 
 const PaymentMethodPage = async () => {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const session = await getSession();
+  if (!session?.user?.id) {
+    redirect('/sign-in?callbackUrl=/payment-method');
+  }
 
-  if (!userId) throw new Error('User not found');
-
-  const user = await getUserById(userId);
+  const user = await requireCurrentUser();
 
   return (
     <>
@@ -23,4 +24,3 @@ const PaymentMethodPage = async () => {
 };
 
 export default PaymentMethodPage;
-
