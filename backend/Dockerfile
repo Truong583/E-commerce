@@ -12,7 +12,8 @@ RUN mvn clean package -DskipTests
 FROM eclipse-temurin:21-jre-alpine AS runner
 WORKDIR /app
 
-RUN apk upgrade --no-cache \
+RUN apk update \
+    && apk upgrade --no-cache --available \
     && addgroup -S spring && adduser -S spring -G spring
 
 COPY --from=builder --chown=spring:spring /app/target/*.jar app.jar
